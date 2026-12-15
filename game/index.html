@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小牙 · 鸭鸭小镇</title>
+<link rel="stylesheet" href="town.css?v=8">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<canvas></canvas>
+<div class="purse" aria-label="金币"><i></i><span id="balance"></span></div>
+<nav>
+<button id="boutique" aria-label="蝴蝶结衣铺" title="蝴蝶结衣铺"><svg viewBox="0 0 32 32"><path d="M13 10a3.5 3.5 0 1 1 5 3l-2 1v2L4 23q-2 2 1 2h22q3 0 1-2l-12-7"/></svg></button>
+<button id="gate" title="草坪副本" aria-label="草坪副本"><svg viewBox="0 0 32 32"><path d="M16 26q-1-13 10-18M16 21Q3 21 4 11q11 0 12 10ZM17 17Q16 5 28 5q1 11-11 12Z"/></svg></button>
+</nav>
+<section id="shop" hidden>
+<div id="rail" role="group" aria-label="选择配饰">
+<button aria-label="黑缎蝴蝶结" title="黑缎蝴蝶结">
+<svg viewBox="0 0 112 60" aria-hidden="true">
+<defs><linearGradient id="silk" x2="0" y2="1"><stop stop-color="#17131c"/><stop offset=".27" stop-color="#504957"/><stop offset=".6" stop-color="#14121c"/><stop offset="1" stop-color="#322839"/></linearGradient></defs>
+<g fill="url(#silk)" stroke="#161320" stroke-width="2"><path d="M56 24Q3 -15 5 26T56 36Q109 70 107 26T56 24Z"/><rect x="46" y="16" width="20" height="27" rx="8"/></g></svg></button>
+<button aria-label="可可圆框眼镜" title="可可圆框眼镜">
+  <svg viewBox="0 0 112 60" aria-hidden="true">
+    <path d="M7 31 22 11m83 20L90 11" stroke="#793b28" stroke-width="5" stroke-linecap="round"/>
+    <path d="M45 32Q56 24 67 32" stroke="#d4993e" stroke-width="5" fill="none"/>
+    <g stroke="#492235" stroke-width="5" fill="#f4dfbb"><circle cx="28" cy="33" r="19"/><circle cx="84" cy="33" r="19"/></g>
+    <path d="M17 30q2-7 10-8m46 8q2-7 10-8" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+</button></div>
+<p id="detail"></p>
+<button id="try"></button>
+<button id="buy" class="primary"></button>
+</section>
+<button id="exit" hidden>‹ 回到小镇</button>
+<div class="guide">
+  <div class="pad" aria-label="WASD 或方向键移动"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+  <button id="town-map" class="hint" title="打开小镇地图 (M)" aria-label="打开小镇地图" aria-haspopup="dialog" aria-controls="town-atlas" aria-keyshortcuts="M">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#ffe49a" d="M3 10l8-3 10 3 8-3v17l-8 3-10-3-8 3z"/>
+      <path fill="#8ac7a3" stroke-width="1.5" d="M11 7v17l-8 3V10zM21 10v17l8-3V7z"/>
+      <path fill="#e66348" stroke-width="1.8" d="M16 18s-6-6-6-10a6 6 0 0 1 12 0c0 4-6 10-6 10Z"/>
+      <circle fill="#fff4d9" stroke="none" cx="16" cy="8" r="2.3"/>
+    </svg>
+    地图
+  </button>
+  <div class="hint" title="按住鼠标左右拖动，调整视角">
+    <svg viewBox="0 0 32 32"><rect x="10" y="3" width="12" height="20" rx="6" fill="#fff6de"/><path d="M16 7v4M6 16c-9 8 6 14 19 9M23 22l4 3-3 4"/></svg>
+    拖动环视
+  </div>
+</div>
+<dialog id="town-atlas" aria-labelledby="atlas-name">
+  <div class="atlas-sheet">
+    <h2 id="atlas-name">小镇地图</h2>
+    <button class="atlas-close" aria-label="收起地图" title="收起地图 (Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/></svg>
+    </button>
+    <div class="atlas-art" aria-hidden="true"></div>
+    <button class="atlas-place" data-door="gate" aria-label="自动前往草坪副本">草坪副本</button>
+    <button class="atlas-place" data-door="boutique" aria-label="自动前往蝴蝶结衣铺">蝴蝶结衣铺</button>
+    <p>点地名前往<span>？</span>待规划</p>
+  </div>
+</dialog>
+<div class="help" hidden></div>
+<div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;background:#46292a;color:white">正在前往鸭鸭小镇…</div>
+<script type="module" src="town.js?v=14"></script>
+</html>

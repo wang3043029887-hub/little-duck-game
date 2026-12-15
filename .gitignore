@@ -1,0 +1,6 @@
+.DS_Store
+Thumbs.db
+node_modules/
+__pycache__/
+*.blend[0-9]*
+/原始模型/

@@ -1,0 +1,121 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createControls} from './controls.mjs'
+
+test('长按不会加速，300ms 双击保持快走，松开后恢复',()=>{
+  const c = createControls()
+  c.press('KeyW',0)
+  c.press('KeyW',120)
+  assert.equal(c.sample().gait,'Walk')
+  c.release('KeyW')
+  c.press('KeyW',300)
+  assert.equal(c.sample().gait,'FastWalk')
+  c.release('KeyW')
+  assert.equal(c.sample().gait,'idle')
+  c.press('KeyW',340)
+  assert.equal(c.sample().gait,'Walk')
+  c.release('KeyW')
+  c.press('KeyW',641)
+  assert.equal(c.sample().gait,'Walk')
+})
+
+test('方向键和 WASD 可混用，斜走不加速，转动镜头不改变按键输入',()=>{
+  const c = createControls()
+  c.press('ArrowUp')
+  c.press('KeyD')
+  const a = c.sample()
+  assert.ok(Math.abs(Math.hypot(a.x,a.z)-1)<1e-9)
+  c.look(3000,-800)
+  c.scale(0.8)
+  const b = c.sample()
+  assert.ok(b.yaw>2*Math.PI && b.pitch>a.pitch && b.zoom<a.zoom)
+  assert.deepEqual([a.x,a.z],[b.x,b.z])
+  c.press('KeyS')
+  c.press('ArrowLeft')
+  assert.equal(c.sample().gait,'idle')
+})
+
+test('跳跃只触发一次，失焦清除按键和未消费的跳跃',()=>{
+  const c = createControls()
+  c.press('Space')
+  assert.equal(c.sample().jump,true)
+  c.press('Space')
+  assert.equal(c.sample().jump,false)
+  c.release('Space')
+  c.press('Space')
+  c.press('KeyW',0)
+  c.reset()
+  assert.equal(c.sample().jump,false)
+  assert.equal(c.sample().gait,'idle')
+  c.press('KeyW',100)
+  assert.equal(c.sample().gait,'Walk')
+})
+
+test('四向和两套键位都在第二次按住时快走',()=>{
+  for(const key of ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']){
+    const c = createControls()
+    c.press(key,0)
+    assert.equal(c.sample().gait,'Walk')
+    c.release(key)
+    c.press(key,120)
+    assert.equal(c.sample().gait,'FastWalk')
+    c.release(key)
+    assert.equal(c.sample().gait,'idle')
+  }
+})
+
+test('空格与快走的双击窗口同为 300 毫秒，不能在空中重新配对',()=>{
+  for(const gap of [120,300,301,480]){
+    const c=createControls()
+    c.press('Space',0)
+    assert.equal(c.sample(10).jump,true)
+    c.release('Space',70)
+    c.press('Space',gap)
+    c.release('Space',gap+25)
+    c.press('Space',gap+80)
+    assert.equal(c.sample(gap+90).jumpMode,gap<=300?'double':null)
+  }
+})
+
+test('同一帧双击有效，按住第二下仍是二连跳',()=>{
+  const c=createControls()
+  c.press('Space',0)
+  c.release('Space',30)
+  c.press('Space',60)
+  const input=c.sample(65)
+  assert.equal(input.jump,true)
+  assert.equal(input.jumpMode,'double')
+  assert.equal(c.sample(480).jumpMode,'double')
+  assert.equal(c.sample(500).jump,false)
+})
+
+test('单次长按只跳远一次，落地后必须先松开才能再跳',()=>{
+  const c=createControls()
+  c.press('Space',0)
+  assert.equal(c.sample(299).jumpMode,null)
+  assert.equal(c.sample(300).jumpMode,'long')
+  c.finishJump()
+  c.press('Space',1300)
+  assert.equal(c.sample(1400).jump,false)
+  c.release('Space',1410)
+  c.press('Space',1500)
+  c.release('Space',1810)
+  assert.equal(c.sample(1820).jumpMode,'long')
+  c.reset()
+  assert.equal(c.sample(2000).jumpMode,null)
+})
+
+test('R 切到正面后仍可自由调节俯仰和缩放，方向键输入不变',()=>{
+  const c=createControls()
+  c.press('KeyW')
+  c.front(Math.PI,.4)
+  const portrait=c.sample()
+  assert.equal(portrait.pitch,.4)
+  assert.equal(portrait.z,-1)
+  c.look(30,30)
+  c.scale(.75)
+  const moved=c.sample()
+  assert.ok(moved.yaw>portrait.yaw && moved.pitch<portrait.pitch)
+  assert.equal(moved.zoom,.75)
+  assert.equal(moved.z,-1)
+})

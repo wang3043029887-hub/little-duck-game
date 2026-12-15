@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heya · 小牙的鸭鸭小镇</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#173936;color:#fff4d4;font-family:Nunito,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif}
+main{height:100vh;height:100svh;position:relative;overflow:hidden;isolation:isolate}
+.scene,.shade{position:absolute;inset:-8px;z-index:-1;background-position:65% center;background-size:cover;transition:opacity .4s,filter .32s}
+.scene{inset:0;width:100%;height:100%;object-fit:cover}
+.ready .scene{transform:scale(1.04)}
+.entry{position:absolute;inset:0;width:100%;border:0;background:none;touch-action:none;overflow:hidden}
+.entry:before{content:"";position:absolute;inset:-10%;background:radial-gradient(ellipse at 20% 68%,#ffede3da,transparent 52%),radial-gradient(ellipse at 80% 80%,#ffdabcd9,transparent 54%),linear-gradient(transparent,#f4e4dd80);mask-image:radial-gradient(circle at var(--x,50%) var(--y,50%),transparent 2%,black 24%);transition:opacity .45s}
+.entry span{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);white-space:nowrap;color:white;font-size:16px;letter-spacing:.12em;text-shadow:0 2px 6px #422234,0 0 20px #452a32}
+.entry span:before{content:"✦";display:block;font-size:25px;margin-bottom:10px}
+.intro .entry,.entry:before{pointer-events:none}
+.intro .entry{opacity:0;transition:opacity .45s}
+.sound{position:absolute;right:18px;top:18px;width:44px;height:44px;border:1px solid #ffffff55;border-radius:50%;background:#28223080;backdrop-filter:blur(10px);padding:9px;color:white}
+.sound:hover{background:#282230aa}
+.sound svg{display:block}
+.sound[data-muted="true"] .waves,.sound[data-muted="false"] .slash{display:none}
+
+
+.shade{background:linear-gradient(180deg,transparent 25%,rgba(22,34,32,.12) 55%,rgba(10,29,28,.44));opacity:0}
+.ready .scene{filter:blur(5px) brightness(.81)}
+.ready .shade{opacity:1}
+.action{
+  position:absolute;left:50%;top:61%;transform:translate(-50%,-42%);
+  display:grid;justify-items:center;gap:clamp(17px,3.2svh,36px);
+  opacity:0;visibility:hidden;transition:opacity .32s,transform .4s cubic-bezier(.2,.85,.25,1.2)
+}
+.ready .action{opacity:1;visibility:visible;transform:translate(-50%,-50%)}
+.brand{
+  margin:0;color:#fff8e6;font:1000 min(26vw,clamp(60px,12svh,124px))/1 ui-rounded,"Arial Rounded MT Bold",system-ui;
+  letter-spacing:-.065em;transform:rotate(-5deg);paint-order:stroke fill;
+  -webkit-text-stroke:.085em #271e30;text-shadow:0 .065em #271e30,0 .11em .2em #190e224d
+}
+button{cursor:pointer;font:inherit;color:inherit}
+.play{
+  display:flex;align-items:center;justify-content:center;gap:.56em;
+  min-width:8.2em;min-height:2.45em;padding:.36em 1em;
+  font-size:inherit;font-weight:900;letter-spacing:-.035em;
+  color:#271e30;background:linear-gradient(#ffe782,#ffc634);
+  border:3px solid #271e30;border-radius:2em;
+  box-shadow:inset 0 3px #fff2b1,0 5px #ba91eb,0 8px #271e30,0 13px 24px #170d284d;
+  transition:transform .16s,box-shadow .16s
+}
+.brand span{display:inline-block;transform-origin:50% 90%}
+.brand span:nth-child(2){--delay:85ms}
+.brand span:nth-child(3){--delay:170ms}
+.brand span:nth-child(4){--delay:255ms}
+.launch{position:relative;font-size:min(9vw,clamp(25px,4.3svh,39px))}
+.play{padding-left:2.5em;transform-origin:18% 70%}
+.coin{
+  position:absolute;left:.39em;top:calc(50% - .89em);width:1.78em;aspect-ratio:1;
+  background:url("assets/coin.png") 8.5% center / 320% auto no-repeat;
+  filter:drop-shadow(0 2px 1px #71330a80);pointer-events:none
+}
+@media(prefers-reduced-motion:no-preference){
+  .ready .brand span{animation:letter .42s var(--delay,0ms) backwards}
+  .ready .coin{animation:drop 1s .35s linear backwards}
+  .ready .play{animation:impact .54s .95s backwards}
+  @keyframes letter{
+    0%{opacity:0;transform:translateY(.3em) scale(.3) rotate(-12deg)}
+    60%{opacity:1;transform:translateY(-.08em) scale(1.08,1.16)}
+    82%{transform:scale(1.06,.92)}
+  }
+  @keyframes drop{
+    0%{opacity:0;transform:translate(2em,-44svh) rotate(-285deg) scale(1.45)}
+    15%{opacity:1;transform:translate(.35em,-42svh) rotate(-230deg) scale(1.6)}
+    33%{transform:translate(-1.15em,-33svh) rotate(-135deg) scale(1.48)}
+    60%{transform:translate(0,0) rotate(8deg);animation-timing-function:ease-out}
+    76%{transform:translate(.15em,-1.22em) rotate(24deg);animation-timing-function:ease-in}
+    92%{transform:translateY(0) rotate(-5deg)}
+    100%{transform:none}
+  }
+  @keyframes impact{
+    0%{opacity:0;transform:scale(.12,.25)}
+    9%{opacity:1;transform:translateY(.18em) scale(1.12,.62) rotate(3deg)}
+    38%{transform:translateY(-.48em) scale(1.04,1.2) rotate(-3deg)}
+    65%{transform:translateY(.08em) scale(1.03,.91)}
+    84%{transform:translateY(-.09em) scale(.99,1.035)}
+    100%{transform:none}
+  }
+}
+.play:disabled{pointer-events:none}
+.play:enabled:hover{transform:translateY(-3px) rotate(-2deg)}
+.play:active{transform:translateY(5px);box-shadow:inset 0 2px #ffed96,0 3px #271e30}
+@media(max-height:440px){.action{top:57%;gap:14px}.brand{font-size:clamp(36px,13svh,54px)}.launch{font-size:20px}}
+button:focus-visible{outline:3px solid white;outline-offset:7px}
+.back{position:absolute;top:24px;left:24px;background:#173936;border:1px solid #eac478;border-radius:16px;padding:12px 18px}
+@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
+
+#meadow{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transition:opacity .42s}
+.playing #meadow{opacity:1;pointer-events:auto}
+.back{top:20px;left:20px;background:#fffdf2f5;color:#234638;font:600 14px system-ui;border:2px solid white;border-radius:24px;padding:10px 16px;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724}
+.back:hover{background:#fff3ae}
+.skip{position:absolute;top:18px;left:18px;border:1px solid #ffffff55;background:#28223080;border-radius:22px;padding:11px 18px;font-size:14px;color:white}
+.skip:hover{background:#282230aa}
+.ready .skip,.playing .skip{display:none}
+</style>
+<main id="stage">
+<video class="scene" src="assets/intro.mp4" playsinline preload="auto"></video>
+<div class="shade"></div>
+<button class="entry"><span>拨开云雾 · 轻点有声播放</span></button>
+<button class="sound" hidden aria-label="Unmute" data-muted="true">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+    <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
+    <path class="slash" d="m16 15 5-6"/>
+  </svg>
+</button>
+<div class="action">
+  <h1 class="brand" aria-label="Heya"><span>H</span><span>e</span><span>y</span><span>a</span></h1>
+  <div class="launch">
+    <button class="play" aria-label="开始游戏" disabled>Let’s Play</button>
+    <span class="coin" aria-hidden="true"></span>
+  </div>
+</div>
+<button class="skip">跳过开场 ›</button>
+<iframe id="meadow" title="小牙 · 鸭鸭小镇" inert></iframe>
+<button class="back" hidden>‹　主菜单</button>
+</main>
+<script>
+const stage=document.querySelector('main'), play=document.querySelector('.play'), back=document.querySelector('.back');
+const movie=document.querySelector('video');
+const entry=document.querySelector('.entry');
+const sound=document.querySelector('.sound');
+let previous, distance=0;
+let audio, effects;
+function enableEffects(){
+  if(!window.AudioContext) return;
+  if(!audio){
+    audio=new AudioContext();
+    effects=audio.createGain();
+    effects.connect(audio.destination);
+  }
+  if(audio.state==='suspended') audio.resume().catch(()=>{});
+}
+function tone(from,to,length,volume,delay=0){
+  if(!audio || movie.muted || audio.state!=='running') return;
+  const start=audio.currentTime+delay;
+  const wave=audio.createOscillator();
+  const envelope=audio.createGain();
+  wave.frequency.setValueAtTime(from,start);
+  wave.frequency.exponentialRampToValueAtTime(to,start+length*.38);
+  envelope.gain.setValueAtTime(0,start);
+  envelope.gain.linearRampToValueAtTime(volume,start+.006);
+  envelope.gain.exponentialRampToValueAtTime(.0001,start+length);
+  wave.connect(envelope).connect(effects);
+  wave.start(start);
+  wave.stop(start+length);
+}
+const letters=[...document.querySelectorAll('.brand span')];
+stage.addEventListener('animationstart',event=>{
+  if(event.animationName==='letter'){
+    const note=[392,494,587,784][letters.indexOf(event.target)];
+    tone(note*.67,note,.16,.105);
+  }
+  if(event.animationName==='impact'){
+    tone(1568,1568,.32,.065);
+    tone(3250,3250,.13,.021);
+    tone(190,375,.19,.13,.19);
+  }
+});
+const meadow=document.querySelector('#meadow');
+const townURL='./index.html?v=1214i';
+document.querySelector('.skip').onclick=()=>{
+  movie.pause();
+  movie.removeAttribute('src');
+  movie.poster='assets/corner.png';
+  movie.load();
+  showMenu();
+};
+function showMenu(){
+  if(stage.className==='ready') return;
+  const returning=stage.className==='playing';
+  stage.className='ready';
+  entry.inert=true;
+  meadow.inert=true;
+  if(returning) meadow.removeAttribute('src');
+  else meadow.src=townURL;
+  back.hidden=entry.hidden=true;
+  sound.hidden=false;
+  updateSound();
+  play.disabled=true;
+  setTimeout(()=>{
+    play.disabled=false;
+    if(returning) play.focus();
+  },matchMedia('(prefers-reduced-motion: reduce)').matches?0:1030);
+}
+async function start(muted){
+  if(stage.className) return;
+  stage.className='intro';
+  movie.muted=muted || localStorage.getItem('duck-muted')==='yes';
+  if(!muted) enableEffects();
+  try{
+    await movie.play();
+    sound.hidden=false;
+    updateSound();
+  }catch{
+    if(stage.className!=='intro') return;
+    stage.className='';
+    distance=0;
+    entry.querySelector('span').textContent='轻点播放';
+  }
+}
+function updateSound(){
+  if(effects) effects.gain.setTargetAtTime(movie.muted?0:1,audio.currentTime,.005);
+  sound.dataset.muted=String(movie.muted);
+  sound.setAttribute('aria-label',movie.muted?'Unmute':'Mute');
+}
+sound.onclick=()=>{
+  movie.muted=!movie.muted;
+  localStorage.setItem('duck-muted',movie.muted?'yes':'no');
+  if(!movie.muted) enableEffects();
+  updateSound();
+};
+entry.onclick=()=>start(false);
+entry.onpointerleave=()=>{previous=null;distance=0};
+entry.onpointermove=e=>{
+  if(stage.className) return;
+  const x=e.clientX, y=e.clientY;
+  entry.style.setProperty('--x',(x/innerWidth+0.1)/1.2*100+'%');
+  entry.style.setProperty('--y',(y/innerHeight+0.1)/1.2*100+'%');
+  if(previous) distance+=Math.hypot(x-previous.x,y-previous.y);
+  previous={x,y};
+  if(distance>Math.min(220,innerWidth*.22)) start(true);
+};
+movie.onended=showMenu;
+movie.onerror=()=>{movie.poster='assets/corner.png';showMenu()};
+play.onclick=()=>{
+  tone(520,260,.11,.09);
+  stage.className='playing';
+  sound.hidden=true;
+  back.hidden=false;
+  if(!meadow.hasAttribute('src')) meadow.src=townURL;
+  meadow.inert=false;
+  meadow.focus();
+  meadow.contentWindow.focus();
+};
+window.addEventListener('message',e=>{
+  if(e.origin===location.origin && e.source===meadow.contentWindow &&
+      e.data?.type==='heya-studio' && stage.className==='playing')back.hidden=!!e.data.active;
+});
+meadow.onload=()=>{
+  if(stage.className==='playing') meadow.contentWindow.focus();
+};
+back.onclick=showMenu;
+if(movie.error) movie.onerror();
+</script>
+</html>

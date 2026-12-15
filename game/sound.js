@@ -1,0 +1,51 @@
+let audio
+const notes = {
+  door:[[1047,0,.43],[1568,.095,.55],[1319,.21,.46]],
+  leave:[[880,0,.23],[659,.11,.34]],
+  on:[[1450,0,.055],[1900,.065,.09],[2349,.1,.18]],
+  off:[[1250,0,.06],[810,.055,.09]],
+  buy:[[784,0,.16],[988,.09,.2],[1175,.18,.26],[1568,.29,.42]],
+  coin:[[1397,0,.1],[2093,.07,.29]]
+}
+const toggle = document.createElement('button')
+toggle.id='effects'
+toggle.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m16 9 6 6m0-6-6 6"/></svg>'
+toggle.style.cssText='position:fixed;display:grid;place-items:center;top:18px;right:118px;width:42px;height:42px;padding:0;cursor:pointer;color:#51321d'
+if(document.querySelector('#town')) toggle.style.right='202px'
+document.body.append(toggle)
+function refresh(){
+  const muted=localStorage.getItem('duck-muted')==='yes'
+  toggle.title=muted?'开启音效':'关闭音效'
+  toggle.setAttribute('aria-label',toggle.title)
+  toggle.querySelector('.waves').style.display=muted?'none':''
+  toggle.querySelector('.mute').style.display=muted?'':'none'
+  return muted
+}
+refresh()
+function unlock(){
+  if(!window.AudioContext) return
+  audio ??= new AudioContext()
+  if(audio.state==='suspended')audio.resume()
+}
+addEventListener('pointerdown',unlock)
+addEventListener('keydown',unlock)
+toggle.onclick=()=>{
+  localStorage.setItem('duck-muted',refresh()?'no':'yes')
+  refresh()
+  toggle.blur()
+  sound('on')
+}
+export function sound(name){
+  if(!audio || refresh())return
+  for(const [hz,delay,length] of notes[name]){
+    const osc=audio.createOscillator(), gain=audio.createGain()
+    const t=audio.currentTime+delay
+    osc.frequency.value=hz
+    gain.gain.setValueAtTime(0,t)
+    gain.gain.linearRampToValueAtTime(.064,t+.006)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+length)
+    osc.connect(gain).connect(audio.destination)
+    osc.start(t)
+    osc.stop(t+length+.01)
+  }
+}
