@@ -1,9 +1,10 @@
 import * as T from 'three'
-import {save,persist} from './world.js'
-import {sound} from './sound.js'
+import {makeFishing} from './wild-fishing.js?v=1'
+import {poolRadius} from './wild-trails.mjs?v=1'
 
 export const center = x=>-12+.65*Math.sin(x*.39)
-export function createRiver(scene,player){
+export function createRiver(scene,player,onCatch,onCruise){
+  const angling=makeFishing(onCatch)
   const hint=document.createElement('div')
   hint.className='river-hud'
   hint.hidden=true
@@ -18,7 +19,9 @@ export function createRiver(scene,player){
     const action=key==='E'||key==='F'
     const el=document.createElement(action?'button':'span')
     el.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#74432c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+icons[icon]+'</svg>'
-    el.append(label)
+    el.title=label
+    if(key)el.setAttribute('aria-label',label+' '+key)
+    if(key||icon==='anchor')el.append(label.slice(0,2))
     if(key){
       const cap=document.createElement('kbd')
       cap.textContent=key
@@ -32,12 +35,37 @@ export function createRiver(scene,player){
   const pad=document.createElement('span')
   pad.className='river-pad'
   pad.setAttribute('aria-label','W A S D 或方向键')
-  const caps=Array.from('WASD',letter=>{
-    const key=document.createElement('kbd')
+  let touch=null
+  function dropPaddle(){touch=null}
+  const caps=Array.from('WASD',(letter,i)=>{
+    const key=document.createElement('button')
+    key.type='button'
+    key.setAttribute('aria-label',['向前划','向左划','向后划','向右划'][i])
     key.textContent=letter
+    key.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return
+      key.setPointerCapture(e.pointerId)
+      touch={key,until:Infinity}
+    }
+    key.onpointercancel=key.onlostpointercapture=()=>{if(touch?.key===key&&touch.until===Infinity)dropPaddle()}
+    key.onpointerup=()=>{if(touch?.key===key)touch.until=performance.now()+90}
+    key.onclick=e=>{
+      if(e.detail===0)touch={key,until:performance.now()+290}
+      key.blur()
+    }
     pad.append(key)
     return key
   })
+  addEventListener('blur',dropPaddle)
+  function paddleInput(input){
+    if(!touch)return
+    if(!boating||angling.active||hint.hidden||performance.now()>touch.until){dropPaddle();return}
+    if(input.x||input.z)return
+    const i=caps.indexOf(touch.key)
+    input.x=[0,-1,0,1][i]
+    input.z=[-1,0,1,0][i]
+    input.gait='Walk'
+  }
   paddle.append(pad)
   let lastX=0,lastZ=0
   function showDirection({x,z}){
@@ -51,16 +79,19 @@ export function createRiver(scene,player){
   }
   function renderHint(state){
     if(hint.dataset.state===state)return
+    const previous=hint.dataset.state
     hint.dataset.state=state
     const fishing=()=>item('float','钓鱼','F')
+    // Don't disconnect a held key while crossing the bridge.
+    if(['row','bridge'].includes(state)&&['row','bridge'].includes(previous)){
+      hint.lastElementChild.replaceWith(state==='row'?item('anchor','靠岸','E'):item('anchor','过桥后靠岸'))
+      return
+    }
     switch(state){
       case 'row': hint.replaceChildren(paddle,fishing(),item('anchor','靠岸','E'));break
       case 'board': hint.replaceChildren(item('paddle','上船','E'),fishing());break
       case 'bank': hint.replaceChildren(fishing());break
       case 'bridge': hint.replaceChildren(paddle,fishing(),item('anchor','过桥后靠岸'));break
-      case 'wait': hint.replaceChildren(item('float','等浮漂下沉…'));break
-      case 'bite': hint.replaceChildren(item('float','咬钩了！收竿','F'));break
-      default: hint.replaceChildren(item('float',state))
     }
   }
   const group=new T.Group()
@@ -168,57 +199,43 @@ export function createRiver(scene,player){
   group.add(boat)
   const yellow=0xffc528
   part(boat,ball,yellow,0,.13,0,1,.28,.59)
-  part(boat,ball,0xa55c26,0,.33,0,.69,.12,.44)
+  part(boat,ball,0xffedbd,0,.305,0,.78,.13,.513)
+  part(boat,ball,0xce7842,0,.345,0,.664,.102,.425)
+  part(boat,ball,0xffcd41,-.83,.33,0,.2,.15,.195).rotation.z=-.64
   // Keep the bow below the passenger's face, even at water level.
   part(boat,ball,yellow,.82,.465,0,.32,.305,.32)
   part(boat,ball,0xff761c,1.09,.42,0,.21,.082,.19)
   for(const sign of [-1,1]){
     part(boat,ball,0x271b20,.96,.54,sign*.265,.044,.057,.042)
+    part(boat,ball,0xfffbcd,.987,.559,sign*.293,.013,.014,.013)
+    part(boat,ball,0xff9370,.907,.455,sign*.303,.061,.03,.019)
     part(boat,ball,0xffe661,-.08,.25,sign*.49,.5,.17,.13)
   }
   const p=player.position
-  let boating=false,cast=0,bite=false,notice='',until=0,previous=3
+  let boating=false,previous=3,launchX=null
   function dock(){
+    dropPaddle()
     boating=false
+    launchX=null
     boat.rotation.y=0
     boat.position.set(-2,0,center(-2)+1.31)
-    cast=0
+    angling.reset()
     previous=3
   }
   dock()
   function startAfloat(){
     dock()
     p.set(5.5,.39,center(5.5))
+    launchX=p.x
     player.rotation.y=0
     boating=true
   }
-  // Suspend the bite deadline while composing a shot. No rewards for posing.
-  let posing=false,pausedAt=0
-  function canFish(){return boating || Math.abs(p.z-center(p.x))<3.25}
-  function poseMode(on){
-    if(on===posing)return
-    const now=performance.now()
-    if(on)pausedAt=now
-    else if(cast)cast+=now-pausedAt
-    posing=on
-  }
-  function fish(){
-    const now=performance.now()
-    if(!cast){cast=now;pausedAt=now;until=0;return}
-    if(posing){cast=0;return}
-    if(now-cast>=1800 && now-cast<3500){
-      save.coins++
-      persist()
-      sound('coin')
-      notice='钓到一条小鱼！金币 +1'
-    }else notice='鱼游走了，再试一次'
-    cast=0
-    until=now+1450
-  }
+  function atPond(){return poolRadius(p.x,p.z)<1.53}
+  function canFish(){return boating || Math.abs(p.z-center(p.x))<3.25 || atPond()}
   function canBoard(){return Math.hypot(p.x-boat.position.x,p.z-boat.position.z)<2.45}
   function interact(code){
-    if(code==='KeyF' && canFish()){fish();return}
-    if(code!=='KeyE'||cast)return
+    if(code==='KeyF' && canFish()){angling.interact(atPond());return}
+    if(code!=='KeyE'||angling.active)return
     if(boating){
       if(Math.abs(p.x-bridgeX)<2.55)return
       p.z=center(p.x)+2.72
@@ -227,15 +244,16 @@ export function createRiver(scene,player){
       previous=3
     }else if(canBoard()){
       p.copy(boat.position)
+      launchX=p.x
       boating=true
     }
   }
-  function update(time,blocked,input){
-    const now=performance.now()
+  function update(time,blocked,input,dt){
     water.position.x=Math.round(p.x/16)*16
     water.material.uniforms.time.value=time
     let offset=p.z-center(p.x)
     if(boating){
+      if(launchX!==null&&Math.abs(p.x-launchX)>=3){launchX=null;onCruise?.()}
       const channel=1.55-.62*(1-T.MathUtils.smoothstep(Math.abs(p.x-bridgeX),2.5,4.5))
       p.z=center(p.x)+T.MathUtils.clamp(offset,-channel,channel)
       boat.rotation.y=player.rotation.y
@@ -248,18 +266,18 @@ export function createRiver(scene,player){
       }
       p.y=Math.abs(p.x-bridgeX)<.97?height(p.z):0
     }
-    const opening=boating ? 1-T.MathUtils.smoothstep(Math.abs(p.x-bridgeX),2.45,4.6) : 0
+    const opening=boating ? 1-T.MathUtils.smoothstep(Math.abs(p.x-bridgeX),1.65,2.81) : 0
     for(const {leaf,bank} of leaves)leaf.rotation.x=bank*opening*1.44
     offset=p.z-center(p.x)
     previous=offset
-    const near=Math.abs(offset)<3.25
-    if(!near&&!boating)cast=0
-    if(cast && !posing && now-cast>3500)fish()
-    bite=!!cast && !posing && now-cast>=1800
-    hint.hidden=blocked||(!near&&!boating)
-    if(boating && !cast && !hint.hidden)showDirection(input)
-    if(!hint.hidden) renderHint(cast ? (bite?'bite':'wait') : now<until ? notice :
-      boating ? (Math.abs(p.x-bridgeX)<2.55?'bridge':'row') : canBoard()?'board':'bank')
+    const near=canFish()
+    angling.update(dt,blocked,near)
+    hint.hidden=blocked||!near||angling.panel||angling.active
+    if(boating&&!hint.hidden)showDirection(input)
+    if(!hint.hidden)renderHint(boating?(Math.abs(p.x-bridgeX)<2.55?'bridge':'row'):canBoard()?'board':'bank')
   }
-  return {update,interact,canFish,poseMode,dock,startAfloat,clearView,bridgeHeight,get boating(){return boating},get fishing(){return !!cast},get bite(){return bite}}
+  return {update,interact,paddleInput,canFish,poseMode:angling.poseMode,dock,startAfloat,clearView,bridgeHeight,
+    releaseLine:angling.release,cancelFishing:angling.reset,
+    get boating(){return boating},get fishing(){return angling.active},
+    get bite(){return angling.bite},get motion(){return angling.motion}}
 }

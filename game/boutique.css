@@ -1,0 +1,90 @@
+/* Screen-space type and hit targets for the Three.js showcase. */
+#shop{
+  position:fixed;pointer-events:none;user-select:none;color:#fff0c7;--u:var(--mm);
+  font:800 clamp(12px,calc(19 * var(--u)),22px)/1.12 ui-rounded,system-ui,sans-serif
+}
+#shop button{
+  pointer-events:auto;display:flex;align-items:center;justify-content:center;
+  border:0;box-shadow:none;padding:0;color:inherit;background:none;touch-action:manipulation
+}
+#shop button:active{transform:none}
+#shop svg{display:block;width:1.24em;height:1.24em;flex:none;pointer-events:none}
+#shop .bay header{
+  position:absolute;left:8%;width:84%;height:calc(48 * var(--u));translate:0 50%;
+  display:flex;justify-content:center;align-items:center;text-shadow:0 1px 3px #491418
+}
+#shop .bay header span{display:flex;align-items:center;gap:.37em}
+#shop .bay header small{font-size:.84em;color:#ffde95;font-variant-numeric:tabular-nums}
+#shop .bay header .page{
+  position:absolute;width:clamp(37px,calc(64 * var(--u)),74px);height:clamp(34px,calc(50 * var(--u)),60px);
+  border-radius:50%;font-size:1.1em;z-index:2
+}
+#shop .page::before{
+  content:"";position:absolute;width:calc(35 * var(--u));height:calc(35 * var(--u));min-width:23px;min-height:23px;
+  background:linear-gradient(#ab5226,#712810);border:2px solid #eeb052;box-shadow:0 1px 1px #481507, inset 0 2px 4px #492011;
+  border-radius:50%;z-index:-1
+}
+#shop .prev{left:9%;translate:-50% 0}
+#shop .next{right:9%;translate:50% 0}
+#shop .page svg{stroke-width:3.3}
+#shop .page:hover::before{background:#bf5d26}
+#shop .rail{
+  pointer-events:auto;position:absolute;left:8%;width:84%;display:grid;grid-template-columns:repeat(3,1fr);
+  grid-auto-rows:calc(142 * var(--shelf));touch-action:none;overscroll-behavior:contain
+}
+#shop .piece{
+  position:relative;align-items:flex-end;touch-action:none;border-radius:calc(12 * var(--u))
+}
+#shop .piece small,#shop .trial{
+  position:absolute;bottom:calc(16 * var(--shelf));translate:0 50%;
+  display:flex;align-items:center;justify-content:center;line-height:1
+}
+#shop .piece small{
+  font-size:clamp(11px,calc(16 * var(--u)),19px);font-variant-numeric:tabular-nums;
+  gap:.24em;border-radius:1em;min-width:3em;color:#ffe8a9;padding:.12em .42em .15em;
+  background:linear-gradient(#8a4321,#622012);border:1.3px solid #edac56;
+  box-shadow:0 2px 2px #3c140977;text-shadow:0 1px #36150c
+}
+#shop .shop-coin{
+  width:1.25em;height:1.25em;border-radius:50%;display:inline-block;
+  background:url(assets/coin.png) 8.5% center/320% auto
+}
+#shop .piece:hover small{border-color:#fff6c3;filter:brightness(1.18)}
+#shop .piece[aria-pressed=true] small,#shop #closet .piece[aria-pressed=false] i{display:none}
+#shop #closet .piece i{
+  display:grid;place-items:center;position:absolute;right:10%;top:10%;background:#20835f;color:white;
+  border:2px solid #ffda87;box-shadow:0 2px 3px #49200b66;width:1.75em;height:1.75em;border-radius:50%
+}
+#shop #closet .piece i svg{stroke-width:3.5}
+#shop .trial{
+  translate:-50% 50%;gap:calc(6 * var(--u));z-index:3;font-size:clamp(11px,calc(17 * var(--u)),21px)
+}
+#shop .trial button{
+  gap:.3em;border:1.5px solid #fff1b4;color:#54270d;text-shadow:0 1px #fffaa6;
+  border-radius:2em;background:linear-gradient(#fff193,#ffb035 80%);box-shadow:0 2px #903f13,0 4px 9px #20111275;
+  white-space:nowrap;height:clamp(27px,calc(40 * var(--u)),46px)
+}
+#shop #buy{padding:0 .68em}
+#shop #try{color:#fff8dc;aspect-ratio:1;background:linear-gradient(#d65555,#9f2431)}
+#shop #try svg{stroke-width:3}
+#shop .trial button:hover{filter:brightness(1.09)}
+#shop button:focus-visible,#exit:focus-visible{outline:3px solid #fff096;outline-offset:-3px;box-shadow:0 0 0 2px #844321}
+#shop .boutique-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#exit{position:fixed;left:18px;bottom:18px;display:flex;padding:10px;border-radius:50%}
+#exit svg{width:24px;height:24px}
+@media(max-aspect-ratio:1/1){
+  #exit{left:12px;bottom:auto;top:16px}
+}
+@media(max-height:520px),(max-width:520px){
+  body:has(#shop:not([hidden])) .purse{top:9px;right:9px;font-size:14px;padding:4px 9px 4px 5px;gap:4px}
+  body:has(#shop:not([hidden])) .purse i{width:23px;height:23px}
+  body:has(#shop:not([hidden])) #effects{right:84px!important;top:9px!important;width:34px!important;height:34px!important}
+  #exit{padding:7px;left:9px}
+  #shop .trial button{gap:.12em}
+  #shop #buy{padding:0 .38em}
+}
+@media(max-width:520px) and (max-aspect-ratio:1/1){#exit{top:9px}}
+@media(max-width:365px) and (max-aspect-ratio:1/1){
+  body:has(#shop:not([hidden])) #effects{right:9px!important;top:51px!important}
+}
+@media(max-height:520px) and (min-aspect-ratio:1/1){#exit{bottom:9px}}

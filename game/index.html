@@ -3,35 +3,93 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>小牙 · 鸭鸭小镇</title>
-<link rel="stylesheet" href="town.css?v=8">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<canvas></canvas>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffc94c'/%3E%3Ccircle cx='10' cy='14' r='2.6' fill='%23322722'/%3E%3Ccircle cx='22' cy='14' r='2.6' fill='%23322722'/%3E%3Cellipse cx='16' cy='20' rx='6.5' ry='3.4' fill='%23ee7524'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="town.css?v=27">
+<link rel="stylesheet" href="town-atlas.css?v=27">
+<link rel="stylesheet" href="boutique.css?v=27">
+<link rel="stylesheet" href="town-rooms.css?v=27">
+<link rel="stylesheet" href="cake-workbench.css?v=27">
+<link rel="stylesheet" href="outing.css?v=27">
+<link rel="stylesheet" href="view-controls.css?v=1">
+<link rel="stylesheet" href="travel.css">
+<script type="importmap">
+{"imports":{
+  "three":"./vendor/three.module.min.js",
+  "./sound.js":"./sound.js?v=27",
+  "./world.js":"./world.js?v=27",
+  "./bows.js":"./bows.js?v=27",
+  "./outing-book.js":"./outing-book.js?v=27",
+  "./outfit.js":"./outfit.js?v=27",
+  "./wardrobe.mjs":"./wardrobe.mjs?v=27",
+  "./eyewear.js":"./eyewear.js?v=27",
+  "./frame-icons.js":"./frame-icons.js?v=27",
+  "./cake-workbench.js":"./cake-workbench.js?v=27",
+  "./cake-design.mjs":"./cake-design.mjs?v=27",
+  "./town-drafts.mjs":"./town-drafts.mjs?v=27",
+  "./town-icing.js":"./town-icing.js?v=27",
+  "./boutique.js":"./boutique.js?v=27",
+  "./town-houses.js":"./town-houses.js?v=town-glb1",
+  "./town-models.js":"./town-models.js?v=town-glb2",
+  "./town-table.js":"./town-table.js?v=27",
+  "./town-crafts.js":"./town-crafts.js?v=27",
+  "./town-life.mjs":"./town-life.mjs?v=27",
+  "./town-icons.js":"./town-icons.js?v=27",
+  "./town-rooms.js":"./town-rooms.js?v=27"
+}}
+</script>
+<canvas aria-label="小镇。左键点地面行走，按住鼠标左右拖动环视，方向键或 WASD 按画面方向移动"></canvas>
 <div class="purse" aria-label="金币"><i></i><span id="balance"></span></div>
-<nav>
-<button id="boutique" aria-label="蝴蝶结衣铺" title="蝴蝶结衣铺"><svg viewBox="0 0 32 32"><path d="M13 10a3.5 3.5 0 1 1 5 3l-2 1v2L4 23q-2 2 1 2h22q3 0 1-2l-12-7"/></svg></button>
-<button id="gate" title="草坪副本" aria-label="草坪副本"><svg viewBox="0 0 32 32"><path d="M16 26q-1-13 10-18M16 21Q3 21 4 11q11 0 12 10ZM17 17Q16 5 28 5q1 11-11 12Z"/></svg></button>
-</nav>
-<section id="shop" hidden>
-<div id="rail" role="group" aria-label="选择配饰">
-<button aria-label="黑缎蝴蝶结" title="黑缎蝴蝶结">
-<svg viewBox="0 0 112 60" aria-hidden="true">
-<defs><linearGradient id="silk" x2="0" y2="1"><stop stop-color="#17131c"/><stop offset=".27" stop-color="#504957"/><stop offset=".6" stop-color="#14121c"/><stop offset="1" stop-color="#322839"/></linearGradient></defs>
-<g fill="url(#silk)" stroke="#161320" stroke-width="2"><path d="M56 24Q3 -15 5 26T56 36Q109 70 107 26T56 24Z"/><rect x="46" y="16" width="20" height="27" rx="8"/></g></svg></button>
-<button aria-label="可可圆框眼镜" title="可可圆框眼镜">
-  <svg viewBox="0 0 112 60" aria-hidden="true">
-    <path d="M7 31 22 11m83 20L90 11" stroke="#793b28" stroke-width="5" stroke-linecap="round"/>
-    <path d="M45 32Q56 24 67 32" stroke="#d4993e" stroke-width="5" fill="none"/>
-    <g stroke="#492235" stroke-width="5" fill="#f4dfbb"><circle cx="28" cy="33" r="19"/><circle cx="84" cy="33" r="19"/></g>
-    <path d="M17 30q2-7 10-8m46 8q2-7 10-8" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+<nav aria-label="沿街设施"></nav>
+<button id="walking-to" aria-label="停下" title="停下 (Esc)" hidden><span></span><b>停步</b></button>
+<button id="stand-up" title="继续散步 (E)" aria-label="继续散步" hidden></button>
+<section id="workroom" aria-label="小镇生活" hidden></section>
+<div id="duck-reply" role="status" aria-live="polite" aria-atomic="true" hidden>
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <g class="hello" fill="#ffbe39" stroke="#ba661e">
+      <path d="M14 4q2-5 4 0l3 7 7 1q4 1 1 4l-6 5 1 7q0 3-3 1l-5-4-6 4q-3 2-3-2l1-6-6-5q-3-3 1-4l8-1Z"/>
+      <path d="M13 13l3-6" stroke="#fff8d0" stroke-width="3"/>
+    </g>
+    <g class="tickle" fill="#ff8077" stroke="#c45343">
+      <path d="M16 28C-8 14 5-4 16 9 27-4 40 14 16 28Z"/>
+      <path d="M7 14q0-4 4-4" stroke="#fff3da" stroke-width="3"/>
+    </g>
+    <g class="hop" fill="#4cb79d" stroke="#26685d">
+      <path d="M10 20V7l17-4v18a5.5 4.5 -18 1 1-4-4V10l-9 2v12a5.5 4.5 -18 1 1-4-4Z"/>
+    </g>
   </svg>
-</button></div>
-<p id="detail"></p>
-<button id="try"></button>
-<button id="buy" class="primary"></button>
-</section>
-<button id="exit" hidden>‹ 回到小镇</button>
-<div class="guide">
-  <div class="pad" aria-label="WASD 或方向键移动"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+  <span></span>
+</div>
+<section id="shop" aria-label="蝴蝶结衣铺" hidden></section>
+<button id="exit" title="回到小镇" aria-label="回到小镇" hidden></button>
+<div class="guide" role="group" aria-label="小镇操作">
+  <div class="hint keyboard" title="WASD 或方向键按画面方向移动，双击并按住快走">
+    <div class="pad"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+  </div>
+  <div class="hint click-walk" title="点击街道行走，按 Esc 停步。点小鸭打个招呼">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <ellipse cx="14" cy="13" rx="11" ry="5.8" fill="#ffcf68"/>
+      <ellipse cx="14" cy="13" rx="5" ry="2.5" fill="#fff9df" stroke="none"/>
+      <path d="M14 3V1M4 5 2 3M24 5l2-2"/>
+      <path d="M14 13 35 24l-8 2 5 8-5 3-5-8-5 6Z" fill="#ffbb48"/>
+      <path d="m18 18 8 4" stroke="#fff6cd" stroke-width="2.4"/>
+    </svg>
+  </div>
+  <button class="hint drag-view" popovertarget="turn-settings" aria-label="拖动环视，调整镜头转速" title="按住右键或左键横向拖动，松开停住。点这里调转速">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="11" y="3" width="18" height="28" rx="9" fill="#fffdf0"/>
+      <path d="M29 15v-3a9 9 0 0 0-9-9v12Z" fill="#ffbb48"/>
+      <path d="M20 7v4M11 15h18"/>
+      <path d="M9 24C-5 31 8 37 20 37s25-6 11-13m-.5-4-.8 5 5 .9M9.5 20l.8 5-5 .9" stroke="#338362" stroke-width="2.7"/>
+    </svg>
+  </button>
+  <div class="hint zoom-view" title="向上滚动拉近，向下滚动拉远，按 R 恢复视角">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="5" y="5" width="19" height="30" rx="9.5" fill="#fffdf0"/>
+      <path d="M14.5 5v14M5 19h19"/>
+      <rect x="11.5" y="8" width="6" height="12" rx="3" fill="#ffbb48"/>
+      <path d="M32 6v28m-5-23 5-5 5 5M27 29l5 5 5-5" stroke="#338362" stroke-width="2.7"/>
+    </svg>
+  </div>
   <button id="town-map" class="hint" title="打开小镇地图 (M)" aria-label="打开小镇地图" aria-haspopup="dialog" aria-controls="town-atlas" aria-keyshortcuts="M">
     <svg viewBox="0 0 32 32" aria-hidden="true">
       <path fill="#ffe49a" d="M3 10l8-3 10 3 8-3v17l-8 3-10-3-8 3z"/>
@@ -39,26 +97,24 @@
       <path fill="#e66348" stroke-width="1.8" d="M16 18s-6-6-6-10a6 6 0 0 1 12 0c0 4-6 10-6 10Z"/>
       <circle fill="#fff4d9" stroke="none" cx="16" cy="8" r="2.3"/>
     </svg>
-    地图
+    <span><kbd>M</kbd></span>
   </button>
-  <div class="hint" title="按住鼠标左右拖动，调整视角">
-    <svg viewBox="0 0 32 32"><rect x="10" y="3" width="12" height="20" rx="6" fill="#fff6de"/><path d="M16 7v4M6 16c-9 8 6 14 19 9M23 22l4 3-3 4"/></svg>
-    拖动环视
-  </div>
+</div>
+<div id="turn-settings" popover>
+  <label class="turn-speed"></label>
+  <span>按住鼠标横向拖动，松开停住。R 回正</span>
 </div>
 <dialog id="town-atlas" aria-labelledby="atlas-name">
   <div class="atlas-sheet">
-    <h2 id="atlas-name">小镇地图</h2>
+    <h2 id="atlas-name" aria-label="小镇地图">小镇</h2>
     <button class="atlas-close" aria-label="收起地图" title="收起地图 (Esc)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/></svg>
     </button>
     <div class="atlas-art" aria-hidden="true"></div>
-    <button class="atlas-place" data-door="gate" aria-label="自动前往草坪副本">草坪副本</button>
-    <button class="atlas-place" data-door="boutique" aria-label="自动前往蝴蝶结衣铺">蝴蝶结衣铺</button>
-    <p>点地名前往<span>？</span>待规划</p>
   </div>
 </dialog>
-<div class="help" hidden></div>
-<div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;background:#46292a;color:white">正在前往鸭鸭小镇…</div>
-<script type="module" src="town.js?v=14"></script>
+<button class="help" hidden></button>
+<div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;background:#46292a;color:white">小镇…</div>
+<script type="module" src="travel.js"></script>
+<script type="module" src="town.js?v=27.1"></script>
 </html>

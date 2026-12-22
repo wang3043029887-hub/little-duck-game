@@ -1,0 +1,172 @@
+/* The counter stays open to pointer input, even through the empty spaces in the drawer. */
+.crafting .purse{display:none}
+.crafting #effects{right:18px!important;z-index:4}
+.crafting canvas{cursor:default}
+.crafting:has(#workroom:is([data-step=mix],[data-step=cake])) canvas{cursor:grab}
+.crafting:has(#workroom:is([data-step=mix],[data-step=cake])) canvas:active{cursor:grabbing}
+#workroom{
+  --ink:#57301e;--jam:#b53943;--sage:#287961;--paper:#fff5d9;--shadow:#975137;--size:clamp(13px,1.175vw,17px);
+  position:fixed;inset:0;pointer-events:none;color:var(--ink);font-size:var(--size);
+  -webkit-tap-highlight-color:transparent;line-height:1.36;
+}
+#workroom[data-room=florist]{--jam:#3f754f;--shadow:#44623a}
+#workroom[data-room=home]{--jam:#257661;--shadow:#366047}
+#workroom button{
+  display:inline-flex;align-items:center;justify-content:center;gap:.42em;pointer-events:auto;
+  font-weight:800;line-height:1.18;color:var(--ink);border:2px solid #fff8dc;padding:.66em 1.03em;
+  background:linear-gradient(#fffdef,#ffe9bc);box-shadow:0 3px #a9643b,0 6px 9px #62291536;
+  white-space:nowrap;transition:filter .12s,transform .12s,box-shadow .12s;
+}
+#workroom button:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #5d3524}
+#workroom button:hover:not(:disabled){filter:saturate(1.1) brightness(1.04);transform:translateY(-2px)}
+#workroom button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px #925233}
+#workroom button:disabled{filter:saturate(.4);opacity:.59;cursor:default}
+#workroom svg{width:1.32em;height:1.32em;display:block;flex:none}
+#workroom{--ribbon:#ed736c}
+#workroom .room-exit,#workroom .room-help{
+  position:absolute;top:16px;left:18px;z-index:2;padding:0;width:44px;height:44px;border-radius:50%
+}
+#workroom .room-help{right:76px;left:auto}
+#workroom .room-help[aria-pressed=true]{background:#ffcf6d}
+.room-title{
+  display:flex;align-items:center;position:absolute;top:16px;left:50%;translate:-50%;width:max-content;
+  color:var(--ink);background:#fff4d9ef;border-radius:99px;gap:3px;box-shadow:inset 0 0 0 2px #fff9df,0 3px #95532e82,0 5px 12px #71342030;
+  padding:5px;pointer-events:auto
+}
+.room-title i{display:grid;place-items:center;width:clamp(33px,5.6vh,51px);aspect-ratio:1;
+  border-radius:50%;opacity:.54;position:relative}
+.room-title i.current{background:#ffdb77;box-shadow:inset 0 0 0 2px #eeab53;opacity:1}
+.room-title .done{opacity:1}
+.room-title .done::after{content:"✓";position:absolute;right:0;bottom:0;border-radius:50%;height:1.16em;line-height:1.16;
+  aspect-ratio:1;text-align:center;font-size:.8em;color:white;background:var(--sage)}
+#workroom .room-title i svg{width:73%;height:73%}
+#workroom .room-title>svg:only-child{width:34px;height:34px;padding:2px}
+#workroom .room-title>svg:not(:only-child){width:14px;color:#bd8959}
+#workroom button svg{width:1.75em;height:1.75em}
+#workroom button{min-width:42px;min-height:42px}
+#workroom button[data-action^="go-"] svg,#workroom .ingredients .trip svg{width:2em;height:2em}
+.stem-count{font-weight:850;color:#fff7de;min-width:62px;padding:.45em .8em;text-align:center;border-radius:99px;background:#55311cce}
+.work-menu{display:flex;align-items:center;flex-direction:column;position:absolute;bottom:clamp(14px,3.5vh,38px);
+  left:50%;translate:-50%;gap:clamp(7px,1.38vh,14px);width:100%;padding:0 8px}
+.room-sub{
+  width:fit-content;max-width:98%;font-size:clamp(13px,1.035vw,17px);
+  color:#fff9ed;text-shadow:0 1px #552815;font-weight:680;line-height:1.36;
+  text-align:center;padding:.48em 1.34em;border-radius:24px;background:#552b19dc;
+  box-shadow:inset 0 0 0 1px #ffdea567,0 3px 5px #71341924
+}
+.ingredients,.work-actions{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1vw,14px);max-width:100%}
+#workroom .room-cta{
+  padding:.72em 1.56em;background:linear-gradient(#ffe684,#ffc346);border:2px solid #fff2c4;
+  box-shadow:inset 0 -3px #ef9d338c,0 3px #a9592d,0 5px 9px #6e2c1d37;color:#542808
+}
+#workroom .trip svg{color:#66371f}
+#workroom .secondary{font-size:.924em}
+#workroom .ingredient{
+  display:flex;flex-direction:column;position:relative;gap:.19em;
+  background:linear-gradient(#fffcee,#fff1cc);border:2px solid #fff8de;
+  min-width:clamp(54px,5.1vw,80px);padding:.55em .65em;border-radius:20px;
+  font-size:.93em;box-shadow:inset 0 0 0 2px #efcf90,0 3px #a8653e,0 6px 12px #a54a1b47
+}
+#workroom .ingredient svg{height:clamp(29px,5.3vh,56px);width:auto;aspect-ratio:1;filter:drop-shadow(0 2px #8f421422)}
+#workroom .ingredient[aria-pressed=true]{
+  color:#622f1c;background:linear-gradient(#fff3bc,#ffdf87);
+  box-shadow:inset 0 0 0 2px #f39847,0 3px #99552d,0 7px 14px #8c381d4d;transform:translateY(-3px)
+}
+#workroom .ingredient[aria-pressed=true]::after{
+  content:"✓";position:absolute;top:-.39em;right:-.4em;display:grid;place-items:center;
+  border-radius:50%;border:2px solid #fffce1;background:var(--sage);color:#fff;width:1.38em;height:1.38em;
+  box-shadow:0 2px 2px #6729184d;font-size:.92em
+}
+.ingredients>i{width:2px;height:3em;background:#96502f66;border-right:1px solid #fff5d9}
+.ingredients>span{padding:.44em .81em;border-radius:18px;color:var(--ink);background:#ffedca}
+.mix-track{width:clamp(98px,14vw,193px);height:1.13em;border-radius:32px;overflow:hidden;
+  background:#ad6445;border:3px solid #fff2cd;box-shadow:inset 0 2px 3px #74271294,0 2px #8f4e32}
+.mix-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(#fff8b5,#ffbe42);
+  box-shadow:0 0 4px #e8902b;transition:width .14s ease-out}
+.mail-card{
+  --line:#edd5ab;position:absolute;top:43%;left:63%;translate:-50% -50%;width:min(42vw,515px);padding:clamp(15px,2.1vw,36px);
+  font-size:clamp(15px,1.25vw,21px);text-wrap:pretty;line-height:1.88;rotate:1.45deg;
+  border-radius:13px;background:#fff8de;border:4px solid #fff8de;
+  box-shadow:inset 0 0 0 2px #e8c087,0 3px #e6bb79,0 7px 0 -1px #fff5da,0 15px 28px #61230942;
+}
+.mail-card .address{display:flex;align-items:center;justify-content:space-between;
+  color:var(--jam);font-size:1.11em;font-weight:850}
+#workroom .mail-card .address svg{width:2.82em;height:2.82em;border:2px dashed #c98963;background:#ffe4b0;rotate:6deg}
+.mail-card p{font-weight:660;margin:.39em 0 .54em;
+  background:repeating-linear-gradient(transparent 0 calc(1.88em - 1px),var(--line) calc(1.88em - 1px) 1.88em)}
+.mail-card strong,.mail-card small{display:block;margin-top:.7em;text-align:right;color:#93502f;font-size:.87em}
+#workroom .new-note{font-size:.78em;box-shadow:none;border:1px solid #efc88c;padding:.46em .81em}
+.empty-mail{display:flex;align-items:center;justify-content:center;gap:.4em}
+#workroom .empty-mail svg:nth-child(3){width:1.52em}
+#workroom .new-note{min-width:39px;min-height:39px}
+#workroom .new-note svg{width:1.46em;height:1.46em}
+.empty-mail h2{font-size:1.35em;margin:.37em 0}
+#workroom .empty-mail svg{margin:auto;width:4.35em;height:4.35em}
+#workroom[data-step=letter] .mail-card{top:45%}
+@media (max-aspect-ratio:1.04/1){
+  .mail-card{left:50%;width:min(88vw,470px);top:41%}
+
+}
+@media(max-width:600px){
+  #workroom{--size:13px}
+  #workroom .room-help{right:63px;top:14px}
+  #workroom .room-title{left:calc(50% - 22px);top:14px}
+  #workroom .room-title i{width:30px}
+  #workroom .room-title>svg:not(:only-child){width:10px}
+  #workroom .room-title>svg:only-child{width:30px;height:30px}
+  #workroom .room-exit{top:14px;left:12px}
+  .crafting #effects{right:12px!important;top:12px!important}
+  #workroom .ingredient{min-width:min(16vw,64px);padding:.47em .42em;border-radius:15px}
+  #workroom[data-step=post] .ingredients{gap:6px;flex-wrap:wrap}
+  #workroom[data-step=post] .ingredient{min-width:0;font-size:clamp(10px,2.9vw,12px)}
+  #workroom .ingredient svg{height:clamp(32px,9vw,41px)}
+  .work-actions{flex-wrap:wrap;row-gap:10px}
+  .work-actions button,#workroom .room-cta,#workroom .trip{padding:.72em .91em}
+  .room-sub{padding:.52em 1em;font-size:12px}
+  #workroom[data-step=home] .ingredients{flex-wrap:wrap}
+  #workroom[data-step=home] .ingredients button{font-size:12px;padding:.63em}
+  .mail-card{font-size:clamp(13px,4vw,17px);padding:1.07em}
+}
+@media(max-height:575px){
+  #workroom{--size:12px}
+  #workroom .room-exit{top:12px;left:12px;padding:.55em .83em}
+  .crafting #effects{right:12px!important;top:10px!important}
+  #workroom .room-title{top:9px}
+  #workroom .room-help{right:64px;top:11px}
+  #workroom button{min-height:35px}
+  #workroom .ingredient{min-width:55px;gap:.26em;padding:.25em .61em .29em;flex-direction:row}
+  #workroom .ingredient svg{height:25px}
+  .work-menu{gap:7px;bottom:10px}
+  .room-sub{font-size:11px;padding:.38em 1em}
+  #workroom .work-actions button,#workroom .ingredients .trip{padding:.54em .92em}
+  .mail-card{font-size:clamp(11px,3.13vh,15px);padding:.9em 1.4em}
+  .mail-card p,.mail-card strong,.mail-card small{margin:.25em 0}
+  #workroom .mail-card .address svg{width:2.4em;height:2.4em}
+  #workroom .empty-mail svg{height:2.68em;width:2.68em}
+  .ingredients>i{height:1.72em}
+  .empty-mail h2{margin:.12em 0}
+}
+@media(max-width:640px) and (max-height:575px){
+  #workroom .room-title i{width:26px}
+  #workroom .ingredient{font-size:11px;min-width:0;padding:.28em .45em}
+}
+@media(prefers-reduced-motion:reduce){#workroom button,.mix-track i{transition:none}}
+@media(max-width:345px){
+  #workroom .room-title{left:calc(50% - 26px)}
+  #workroom .room-title i{width:24px}
+  #workroom .room-title>svg:not(:only-child){width:8px}
+}
+@media(max-width:488px) and (min-height:576px){
+  #workroom[data-step=cake][data-cake-mode=things] .ingredients:has(button:nth-child(6)){
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(83vw,290px)
+  }
+  #workroom[data-step=cake][data-cake-mode=things] .ingredients:has(button:nth-child(6)) .ingredient{flex-direction:row;min-width:0;padding:.47em .21em;gap:.13em}
+  #workroom[data-step=cake][data-cake-mode=things] .ingredients:has(button:nth-child(6)) svg{height:29px}
+}
+@media(min-width:489px) and (max-width:740px){
+  #workroom[data-step=cake] .ingredient{padding:.3em;min-width:43px}
+  #workroom[data-step=cake] .ingredient svg{height:34px}
+}
+@media(max-height:575px) and (min-width:741px){
+  #workroom[data-step=cake][data-cake-mode=things] .ingredients:has(button:nth-child(6)) .ingredient{font-size:11px;padding:.24em .45em}
+}

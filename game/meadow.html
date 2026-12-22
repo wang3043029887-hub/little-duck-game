@@ -2,10 +2,20 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小牙 · 午后草坪</title>
+<link rel="icon" href="data:,">
+<title>小牙 · 午后草坪与风铃山</title>
+<script>
+if(new URLSearchParams(location.search).get('from')==='gate'){
+  document.documentElement.classList.add('arriving')
+}
+</script>
 <style>
+html.arriving::after{content:"";position:fixed;inset:0;z-index:100;background:#fff7da;pointer-events:none;transition:opacity .42s}
+html.arriving.ready::after{opacity:0}
+@media(prefers-reduced-motion:reduce){html.arriving::after{transition:none}}
 body{margin:0;background:#b5e7ff url(assets/sky.png) center top/100% 40vh no-repeat;font:600 14px system-ui;color:#234638;overflow:hidden}
-canvas{display:block;touch-action:none}
+canvas{display:block;touch-action:none;cursor:grab}
+canvas.dragging{cursor:grabbing}
 button,#status,#dizzy{background:#fffdf2f5;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724;border:2px solid white;border-radius:24px;padding:10px 16px}
 #status,#dizzy{position:fixed}
 .tools{position:fixed;top:20px;right:22px;display:flex;gap:10px;align-items:center}
@@ -15,29 +25,21 @@ button,#status,#dizzy{background:#fffdf2f5;box-shadow:0 3px 0 #53422230,0 5px 15
 .tools button:active,#front:has(.down){transform:translateY(2px);background:#ffed97;box-shadow:0 1px 0 #53422230}
 #front{width:46px;height:46px;padding:0}
 #KeyR{position:absolute;bottom:-4px;right:-5px;width:16px;height:16px;background:#ffdc68;border:2px solid white;box-shadow:0 2px 2px #77532744;border-radius:7px;font:800 11px system-ui;color:#664119}
-#front::after{content:attr(aria-label);position:absolute;top:calc(100% + 12px);right:0;white-space:nowrap;border-radius:12px;padding:6px 11px;background:#203c36ed;color:white;font-size:12px;pointer-events:none;opacity:0;transition:opacity .15s}
-#front:hover::after,#front:focus-visible::after{opacity:1}
-@media(prefers-reduced-motion:reduce){.tools button,#front::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.tools button{transition:none}}
 
 #status{top:45%;left:50%;transform:translateX(-50%)}
 aside{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));right:22px;display:flex;align-items:center;gap:10px}
-aside button,.orbit{position:relative;display:grid;place-items:center;box-sizing:border-box;width:46px;height:46px;padding:0;cursor:pointer;color:inherit}
-.orbit,#guide{background:#fffdf2f5;border:2px solid white;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724}
-.orbit{border-radius:50%}
-#orbit{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
-#orbit:checked~svg .closed,#orbit:not(:checked)~svg .open{display:none}
-.orbit:has(:disabled){opacity:.65;cursor:default}
-aside button:focus-visible,.orbit:has(:focus-visible){outline:3px solid #315869;outline-offset:3px}
-aside button[aria-expanded=true],.orbit:active,aside button:active{background:#ffed97;transform:translateY(2px);box-shadow:0 1px 0 #53422230}
+aside button{position:relative;display:grid;place-items:center;box-sizing:border-box;width:46px;height:46px;padding:0;cursor:pointer;color:inherit}
+#guide{background:#fffdf2f5;border:2px solid white;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724}
+aside button:focus-visible{outline:3px solid #315869;outline-offset:3px}
+aside button[aria-expanded=true],aside button:active{background:#ffed97;transform:translateY(2px);box-shadow:0 1px 0 #53422230}
 @media(hover:hover){
-  .orbit:hover,aside button[aria-expanded=false]:hover{background:#fff3ae}
-  #help[aria-expanded=false]:hover::after,.orbit:hover::after{
+  aside button[aria-expanded=false]:hover{background:#fff3ae}
+  aside:not(:has(#help[aria-expanded=true])) :is(#help,#recenter):is(:hover,:focus-visible)::after{
     content:attr(aria-label);position:absolute;right:0;bottom:calc(100% + 10px);white-space:nowrap;padding:6px 11px;border-radius:12px;background:#203c36ed;color:white;font:600 12px system-ui;pointer-events:none
   }
-  .orbit:hover::after{content:'自由环视'}
-  aside:has(#help[aria-expanded=true]) .orbit::after{display:none}
 }
-#guide{position:absolute;bottom:60px;right:0;box-sizing:border-box;width:min(272px,calc(100vw - 28px));max-height:calc(100dvh - 156px);overflow:auto;border-radius:21px;padding:4px 16px;font-size:13px}
+#guide{position:absolute;bottom:60px;right:0;box-sizing:border-box;width:min(310px,calc(100vw - 28px));max-height:calc(100dvh - 156px);overflow:auto;border-radius:21px;padding:4px 16px;font-size:13px}
 #guide section{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:14px;padding:13px 0}
 #guide section+section{border-top:1px solid #e3e3cb}
 #guide p{margin:0;line-height:1.8}
@@ -73,18 +75,64 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
   #home{padding:0 10px}
   aside{bottom:max(14px,env(safe-area-inset-bottom));right:13px;gap:7px}
 }
-</style><link rel="stylesheet" href="river-hud.css?v=2">
-<link rel="stylesheet" href="studio.css?v=3">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<canvas></canvas>
-<div id="status">小牙正在去草坪的路上…</div>
+#hike{display:flex;gap:7px;align-items:center;position:fixed;top:18px;left:20px;padding:5px 12px 5px 8px;color:inherit;font:inherit;cursor:pointer}
+#hike kbd{width:21px;height:19px;font-size:11px}
+#hike:hover,#hike.walking{background:#fff2b1}
+#hike.walking kbd,body.shooting #hike,html:not(.ready) #hike{display:none}
+#trail-map{padding:10px;border:3px solid white;border-radius:32px;color:#474429;background:#fffae4;box-shadow:0 9px 0 #d9a964,0 24px 72px #103b2a59;width:min(470px,85vw,88dvh - 92px);overflow:auto}
+#trail-map::backdrop{background:#28453866;backdrop-filter:blur(4px)}
+#trail-map h2{text-align:center;font-size:20px;letter-spacing:3px;margin:4px 0 13px}
+#trail-map p{text-align:center;margin:15px 0 5px;font-size:13px}
+.close-map{position:absolute;right:12px;top:8px;width:34px;height:34px;padding:0;color:#644326;background:#f4e8c1;cursor:pointer;font-size:22px}
+.drawing{position:relative;border-radius:22px;overflow:hidden}
+.drawing svg{display:block;width:100%}
+.drawing button{position:absolute;transform:translate(-50%,-50%);font:800 clamp(12px,2.6vw,14px)/1.4 system-ui;color:#4a4023;background:#fffae6;white-space:nowrap;cursor:pointer;padding:5px 12px;box-shadow:0 3px #887b468c,0 4px 10px #85542338}
+.drawing button:hover,.drawing button:focus-visible{background:#ffde68;translate:0 -2px}
+.drawing button:disabled{cursor:default;opacity:.76}
+@media(max-width:650px){
+  #hike{top:75px;left:12px;padding:4px 9px}
+  #hike kbd{display:none}
+  body .balance{top:130px;left:12px;transform:none;padding:6px 10px;font-size:12px}
+  .drawing button{padding:3px 8px}
+}
+@media(max-height:480px){
+  #trail-map{width:min(76vw,92dvh - 45px);padding:5px}
+  #trail-map h2{font-size:15px;margin:2px 0 7px}
+  #trail-map p{font-size:11px;margin:7px 0 1px}
+  .close-map{width:26px;height:26px;font-size:16px;top:3px}
+  .drawing button{padding:1px 5px;font-size:11px}
+}
+</style><link rel="stylesheet" href="river-hud.css?v=27">
+<link rel="stylesheet" href="studio.css?v=27">
+<link rel="stylesheet" href="wild-play.css?v=27">
+<link rel="stylesheet" href="outing.css?v=27">
+<link rel="stylesheet" href="festival.css?v=27">
+<link rel="stylesheet" href="view-controls.css?v=1">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./bows.js":"./bows.js?v=27","./world.js":"./world.js?v=27","./town-icons.js":"./town-icons.js?v=27","./outing-book.js":"./outing-book.js?v=27","./outfit.js":"./outfit.js?v=27",
+  "./wardrobe.mjs":"./wardrobe.mjs?v=27",
+  "./eyewear.js":"./eyewear.js?v=27","./sound.js":"./sound.js?v=27","./wild-fishing.js?v=1":"./wild-fishing.js?v=27"}}</script>
+<canvas aria-label="草坪。按住鼠标拖动环视，松开停住，方向键或 WASD 按画面方向移动"></canvas>
+<div id="status" aria-label="小牙正在去草坪的路上">草坪…</div>
+<button id="hike" title="山野散步图 (M)" aria-label="打开山野散步图或停步" aria-keyshortcuts="M" aria-haspopup="dialog">
+  <svg width="32" height="30" viewBox="0 0 34 32" fill="none" stroke="#79572e" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="25" cy="8" r="5.4" fill="#ffd34b"/>
+    <path d="M2 26 11 7Q13 4 15 7L25 26Z" fill="#8cca73"/>
+    <path d="m8 14 3-7q2-3 4 0l4 8-5-2-3 2Z" fill="white"/>
+    <path d="m14 26 7-12q2-3 4 0l7 12Z" fill="#47b29c"/>
+    <path d="M2 27q8-5 17-2t13 1" stroke-linecap="round"/>
+  </svg><span>草坪</span><kbd>M</kbd>
+</button>
+<dialog id="trail-map" aria-labelledby="map-title">
+  <h2 id="map-title" aria-label="山野散步图">山野</h2><button class="close-map" aria-label="收起散步图">×</button>
+  <div class="drawing"></div><p></p>
+</dialog>
 <div class="tools" role="group" aria-label="位置与视角">
-  <button id="home">
+  <button id="home" aria-label="回到起点" title="回到起点">
     <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3 8a7 7 0 1 1 .6 6M3 3.5V8h4.5"/>
-    </svg>回到起点
+    </svg>
   </button>
-  <button id="front" disabled aria-label="看小牙正面" aria-keyshortcuts="R">
+  <button id="front" title="看小牙正面 (R)" disabled aria-label="看小牙正面" aria-keyshortcuts="R">
     <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
       <g stroke="#30564b" stroke-width="2.6" fill="none" stroke-linecap="round">
         <path d="M4 13V9Q4 5 8 5H12M28 5H32Q36 5 36 9V13M4 27V31Q4 35 8 35H12M28 35H32Q36 35 36 31V27"/>
@@ -96,11 +144,16 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
       <g fill="#ff9560"><circle cx="12" cy="24.5" r="1.7"/><circle cx="28" cy="24.5" r="1.7"/></g>
       <path d="M16 25Q20 20 24 25Q24 28 20 28T16 25" fill="#ff792e" stroke="#d96318" stroke-width="1.2"/>
     </svg>
-    <span class="view-name">正面</span><kbd id="KeyR" aria-hidden="true">R</kbd>
+    <kbd id="KeyR" aria-hidden="true">R</kbd>
+  </button>
+  <button id="town" aria-label="回到小镇" title="回到小镇" onclick="location.href='index.html?return&amp;v=27'">
+    <svg width="19" height="20" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="#fff3c6" aria-hidden="true"><path d="M4 10v10h5v-6h4v6h5V9M1 11l10-9 10 9" stroke-linecap="round"/></svg>
   </button>
 </div>
-<button id="town" style="position:fixed;right:20px;top:82px;color:inherit;font:inherit;cursor:pointer" onclick="location.href='index.html?return&amp;v=1214i'">‹　回到小镇</button>
-<div class="balance">金币　<span id="balance"></span></div>
+<div class="balance" aria-label="金币" title="金币">
+  <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13.6" fill="#ffda4d" stroke="#cd8523" stroke-width="1.8"/><circle cx="15" cy="15" r="10" fill="#ffb42d" stroke="#ffef8c" stroke-width="1.8"/><path d="M7 14q6 3 8-2c-1-7 8-6 7-1l3 2-4 1q-1 7-7 7-6 0-7-7" fill="#fff09e"/></svg>
+  <span id="balance"></span>
+</div>
 <aside aria-label="游戏操作">
   <button id="camera" aria-label="拍照与录像" aria-keyshortcuts="C" title="拍照与录像 (C)" disabled>
     <svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke="#5f401c" stroke-width="2.15" stroke-linejoin="round" aria-hidden="true">
@@ -110,18 +163,13 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
       <circle cx="29" cy="14" r="1.7" fill="#d35332" stroke="none"/>
     </svg>
   </button>
-  <label class="orbit">
-    <input id="orbit" type="checkbox" role="switch" aria-label="自由环视" checked>
-    <svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke="#30564b" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-      <g class="open">
-        <path d="M3 18Q9 8 18 8T33 18Q27 28 18 28T3 18Z" fill="white" stroke-linejoin="round"/>
-        <circle cx="18" cy="18" r="6.7" fill="#62ce96" stroke-width="1.8"/>
-        <circle cx="18" cy="18" r="3.6" fill="#25443b" stroke="none"/>
-        <circle cx="16" cy="15.5" r="2.1" fill="white" stroke="none"/>
-      </g>
-      <path class="closed" d="M4 13Q18 30 32 13M10 19L7 23M18 22V27M26 19L29 23" stroke-width="3"/>
+  <button id="recenter" aria-label="镜头回到小牙身后 (X)" aria-keyshortcuts="X" disabled>
+    <svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke="#30564b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="18" cy="18" r="12" fill="#b0edcf"/>
+      <path d="M18 2v5m0 22v5M2 18h5m22 0h5"/>
+      <path d="M18 10l6 14-6-3-6 3z" fill="#ffcb43" stroke="#664119" stroke-width="1.9"/>
     </svg>
-  </label>
+  </button>
   <button id="help" aria-label="操作说明" aria-expanded="false" aria-controls="guide">
     <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true" stroke-linejoin="round">
       <path d="M5 15Q7 8 14 10Q20 12 26 10Q33 8 35 15L38 27Q39 34 33 33Q30 33 26 27H14Q10 33 7 33Q1 34 2 27Z" fill="#ffb833" stroke="#76471c" stroke-width="1.9"/>
@@ -135,7 +183,8 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
   <div id="guide" hidden>
     <section>
       <div class="keys" aria-label="WASD 或方向键"><kbd id="KeyW">W</kbd><kbd id="KeyA">A</kbd><kbd id="KeyS">S</kbd><kbd id="KeyD">D</kbd></div>
-      <p><b>按住</b>走路<br><b>双击按住</b>快走</p>
+      <p>方向键或 WASD<br>按画面方向走<br><b>双击按住</b>快走</p>
+      <label class="turn-speed"></label>
     </section>
     <section>
       <kbd id="space">空格</kbd>
@@ -147,43 +196,57 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
         <path d="M15 2V13M5 14H25"/>
         <rect x="13" y="7" width="4" height="7" rx="2" fill="#ffcf38"/>
       </svg>
-      <p><b>左右移动</b>环视<br><b>滚轮</b>缩放<br><b>快速摇晃</b>转晕<br><b>R</b>正面 / 背面<br><b>C</b>拍照 / 录像</p>
+      <p><b>右键拖动</b>环视，松开停住<br><b>左键拖动</b>也能环视<br><b>滚轮</b>缩放<br><b>X</b>镜头回到身后<br><b>R</b>正面 / 背面<br><b>左键快摇</b>转晕<br><b>C</b>拍照 / 录像<br><b>M</b>散步图 / 停步<br><b>E</b>乘船 / 荡秋千<br><b>F</b>钓鱼 / 收线</p>
     </section>
   </div>
 </aside>
 <div id="dizzy" role="meter" aria-label="眩晕值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <b>0%</b> 眩晕值
+  <b>0%</b> 眩晕
   <div class="track"><div id="fill"></div></div>
 </div>
 <section id="studio" hidden aria-label="拍摄模式">
   <div class="studio-head">
     <button id="leave" aria-label="退出拍摄" title="退出拍摄 (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-    <span id="shoot-hint">拖动环视 · 滚轮缩放</span>
+    <span id="shoot-hint" title="单指或鼠标上下左右拖动取景，双指或滚轮缩放" aria-label="拖动环绕，双指或滚轮缩放">
+      <svg aria-hidden="true" viewBox="0 0 28 28"><path d="M14 2v24M2 14h24M10 6l4-4 4 4M6 10l-4 4 4 4M22 10l4 4-4 4M10 22l4 4 4-4"/></svg>拖动
+    </span>
     <output id="rec-time" hidden>00:00</output>
     <button id="pose" hidden>钓鱼 F</button>
   </div>
   <div class="studio-bar">
-    <button id="face" title="看小牙正面 (R)" aria-keyshortcuts="R">
+    <button id="face" aria-label="正面" title="看小牙正面 (R)" aria-keyshortcuts="R">
       <svg viewBox="0 0 32 32"><path d="M5 11Q6 5 12 6M20 6Q27 5 27 11M27 22Q27 27 21 27M11 27Q5 27 5 22"/>
       <path d="M7 18q1-8 9-8t9 8q0 6-9 6t-9-6Z" fill="#ffda54" stroke="#895b18" stroke-width="1.4"/>
       <path d="M14 10q-2-7 2-6t0 6" fill="#ffda54" stroke="#895b18" stroke-width="1.4"/>
       <circle cx="12" cy="17" r="1.6" fill="#462f23" stroke="none"/><circle cx="20" cy="17" r="1.6" fill="#462f23" stroke="none"/>
-      <ellipse cx="16" cy="20" rx="3" ry="1.8" fill="#fc8828" stroke="none"/></svg>正面
+      <ellipse cx="16" cy="20" rx="3" ry="1.8" fill="#fc8828" stroke="none"/></svg>
     </button>
     <button id="circle" aria-pressed="false" title="自动环绕一周">
       <svg viewBox="0 0 32 32"><path d="M26 14c10 5-1 11-11 10C3 24-3 18 6 14M12 20l4 4-4 4"/>
         <text x="17" y="14" text-anchor="middle" fill="currentColor" stroke="none" font-size="13" font-weight="900">360°</text>
-      </svg><span>环绕</span>
+      </svg><span>自动</span>
     </button>
     <button id="shutter" aria-label="拍照" aria-keyshortcuts="P" title="拍照 (P)"><i></i></button>
     <button id="record" aria-keyshortcuts="V" title="录制游戏画面 (V)"><i></i><span>录像</span></button>
-    <button id="album" disabled><svg viewBox="0 0 32 32"><g transform="rotate(-9 16 16)"><rect x="5" y="4" width="22" height="24" rx="3" fill="#fff"/><circle cx="20" cy="11" r="2.2" fill="#ffbb45" stroke="none"/><path d="M9 21v-3l5-5 6 6 3-3v5Z" fill="#75c6a0" stroke-linejoin="round"/></g></svg>回看</button>
+    <button id="album" aria-label="回看" title="回看" disabled><svg viewBox="0 0 32 32"><g transform="rotate(-9 16 16)"><rect x="5" y="4" width="22" height="24" rx="3" fill="#fff"/><circle cx="20" cy="11" r="2.2" fill="#ffbb45" stroke="none"/><path d="M9 21v-3l5-5 6 6 3-3v5Z" fill="#75c6a0" stroke-linejoin="round"/></g></svg></button>
   </div>
   <output id="notice" hidden></output>
 </section>
 <dialog id="review" aria-label="拍摄预览">
   <img hidden alt="小牙照片预览"><video hidden playsinline controls muted></video>
-  <div class="review-actions"><button id="again">继续拍摄</button><a id="save-shot" download>保存照片</a></div>
+  <div class="review-actions">
+    <button id="again" aria-label="继续拍摄" title="继续拍摄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a9 9 0 1 1 0 8M4 3v6h6"/></svg>重拍</button>
+    <a id="save-shot" aria-label="保存照片" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M3 16v5h18v-5"/></svg>保存</a>
+  </div>
 </dialog>
-<script type="module" src="game.js?v=19"></script>
+<script>
+if(new URLSearchParams(location.search).get('from')==='manor'){
+  const home=document.getElementById('town')
+  home.title='回庄园'
+  home.setAttribute('aria-label','回庄园')
+  for(const part of home.childNodes)if(part.nodeType===3&&part.textContent.includes('小镇'))part.textContent='庄园'
+  home.onclick=()=>location.href='manor.html?from=wild'
+}
+</script>
+<script type="module" src="game.js?v=27"></script>
 </html>

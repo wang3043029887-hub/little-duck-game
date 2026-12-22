@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heya · 小牙的鸭鸭小镇</title>
+<title>小牙 · 完整版 2026.12.22.1</title>
+<link rel="icon" href="manor/xiaoya.png">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#173936;color:#fff4d4;font-family:Nunito,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif}
@@ -96,14 +97,17 @@ button:focus-visible{outline:3px solid white;outline-offset:7px}
 .playing #meadow{opacity:1;pointer-events:auto}
 .back{top:20px;left:20px;background:#fffdf2f5;color:#234638;font:600 14px system-ui;border:2px solid white;border-radius:24px;padding:10px 16px;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724}
 .back:hover{background:#fff3ae}
+.back.outdoors{top:auto;bottom:78px;padding:8px 14px;font-size:13px}
+@media(max-width:620px){.back.outdoors{left:12px;bottom:66px;font-size:12px;padding:7px 10px}}
 .skip{position:absolute;top:18px;left:18px;border:1px solid #ffffff55;background:#28223080;border-radius:22px;padding:11px 18px;font-size:14px;color:white}
 .skip:hover{background:#282230aa}
 .ready .skip,.playing .skip{display:none}
+@media(max-width:540px){.back:not(.outdoors){left:12px;top:18px;padding:7px 9px}}
 </style>
 <main id="stage">
 <video class="scene" src="assets/intro.mp4" playsinline preload="auto"></video>
 <div class="shade"></div>
-<button class="entry"><span>拨开云雾 · 轻点有声播放</span></button>
+<button class="entry" aria-label="轻点有声播放开场"><span>播放</span></button>
 <button class="sound" hidden aria-label="Unmute" data-muted="true">
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M3 9h4l5-4v14l-5-4H3Z"/>
@@ -114,13 +118,13 @@ button:focus-visible{outline:3px solid white;outline-offset:7px}
 <div class="action">
   <h1 class="brand" aria-label="Heya"><span>H</span><span>e</span><span>y</span><span>a</span></h1>
   <div class="launch">
-    <button class="play" aria-label="开始游戏" disabled>Let’s Play</button>
+    <button class="play" aria-label="开始游戏" disabled>开始</button>
     <span class="coin" aria-hidden="true"></span>
   </div>
 </div>
-<button class="skip">跳过开场 ›</button>
+<button class="skip" aria-label="跳过开场">跳过 ›</button>
 <iframe id="meadow" title="小牙 · 鸭鸭小镇" inert></iframe>
-<button class="back" hidden>‹　主菜单</button>
+<button class="back" hidden title="主菜单" aria-label="主菜单"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" style="display:block" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
 </main>
 <script>
 const stage=document.querySelector('main'), play=document.querySelector('.play'), back=document.querySelector('.back');
@@ -165,7 +169,7 @@ stage.addEventListener('animationstart',event=>{
   }
 });
 const meadow=document.querySelector('#meadow');
-const townURL='./index.html?v=1214i';
+const townURL='./index.html?v=27';
 document.querySelector('.skip').onclick=()=>{
   movie.pause();
   movie.removeAttribute('src');
@@ -203,7 +207,7 @@ async function start(muted){
     if(stage.className!=='intro') return;
     stage.className='';
     distance=0;
-    entry.querySelector('span').textContent='轻点播放';
+    entry.querySelector('span').textContent='播放';
   }
 }
 function updateSound(){
@@ -245,6 +249,8 @@ window.addEventListener('message',e=>{
       e.data?.type==='heya-studio' && stage.className==='playing')back.hidden=!!e.data.active;
 });
 meadow.onload=()=>{
+  if(stage.className==='playing') back.hidden=meadow.contentWindow.location.pathname.endsWith('/manor.html');
+  back.classList.toggle('outdoors',meadow.contentWindow.location.pathname.endsWith('/meadow.html'))
   if(stage.className==='playing') meadow.contentWindow.focus();
 };
 back.onclick=showMenu;

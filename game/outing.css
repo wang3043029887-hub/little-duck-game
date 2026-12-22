@@ -1,0 +1,177 @@
+/* A pair of cream pages, with a removable print on the left. */
+#outing-open,#stamp-note,#outing{color:#593520;font:750 14px/1.42 ui-rounded,"Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box}
+#outing-open{position:fixed;z-index:2;display:flex;align-items:center;gap:7px;height:43px;padding:5px 12px 5px 7px;
+ background:linear-gradient(#fffef1,#ffedc7);border:2px solid #fff8e5;border-radius:24px;
+ box-shadow:0 3px #91512488,0 5px 12px #45240527;cursor:pointer}
+#outing-open.town{right:176px;top:18px}
+#outing-open.wild{left:19px;bottom:20px}
+#outing-open svg{width:30px;height:30px}
+#outing-open kbd{font:800 11px system-ui;display:grid;place-items:center;background:#f5e1b5;color:#73431e;
+ border-radius:6px;border:1px solid #e7c287;width:18px;height:18px;box-shadow:0 1px #ba8847}
+#outing-open:hover{background:#ffe8a0}
+#outing-open.fresh:after{content:"";width:10px;height:10px;border-radius:50%;border:2px solid #fff7dc;
+ background:#e35d49;position:absolute;top:-2px;right:3px;box-shadow:0 2px 2px #8c38265c}
+#outing-open[hidden],.shooting #outing-open,body:has(#status,#loading) #outing-open,
+#stamp-note[hidden],.shooting #stamp-note{display:none!important}
+#stamp-note{display:flex;align-items:center;gap:11px;position:fixed;z-index:7;padding:10px 18px 10px 12px;
+ top:83px;right:20px;max-width:min(370px,85vw);border:2px solid #fff9e2;border-radius:20px;
+ background:#fff2cdfa;box-shadow:0 3px #b57445,0 8px 18px #522a1847;pointer-events:none;text-align:left}
+#stamp-note svg{width:38px;height:38px;flex:none}
+#stamp-note small{display:block;color:#347461;margin-top:4px}
+@media(prefers-reduced-motion:no-preference){#stamp-note{animation:arrive .27s ease-out}
+ @keyframes arrive{from{opacity:0;transform:translateY(-8px)}}}
+#outing{--brown:#57321d;--pine:#247461;--jam:#b6493e;--line:#e4bd80;
+ width:min(878px,95vw);padding:0;border:0;border-radius:30px;max-height:94dvh;overscroll-behavior:contain;
+ background:#985338;box-shadow:0 6px #703b28,0 20px 64px #27110980;scrollbar-width:thin;scrollbar-color:#c89162 #ffedc5}
+#outing::backdrop{background:#3b21166b;backdrop-filter:blur(5px)}
+#outing *{box-sizing:border-box}
+#outing button,#outing a{font:inherit;color:inherit;cursor:pointer;text-decoration:none;transition:background-color .15s,box-shadow .15s;
+ border:0;box-shadow:none;padding:0;background:none;display:flex;align-items:center;justify-content:center;gap:5px}
+#outing button:disabled{cursor:default}
+#outing :is(a,button):focus-visible,#outing-open:focus-visible{outline:3px solid #2c826c;outline-offset:2px}
+#outing svg{height:1.4em;width:1.4em;flex:none}
+#outing .notebook{margin:7px;background:linear-gradient(110deg,#fff3d1,#fff8e5 43%,#fff2cf);
+ border-radius:24px;padding:clamp(10px,2.1vh,22px) clamp(10px,2.1vw,26px) 12px;box-shadow:inset 0 0 0 2px #e7b971}
+#outing .book-head{display:flex;align-items:center;gap:10px}
+#outing h1{font-size:22px;letter-spacing:.1em;display:flex;align-items:center;gap:9px;margin:0}
+#outing h1 svg{width:36px;height:36px;rotate:-8deg}
+.book-head span{background:#f2dfb8;padding:5px 11px;font-size:13px;border-radius:16px;white-space:nowrap}
+#outing [data-help]{margin-left:auto}
+#outing [data-close],#outing [data-help]{border-radius:50%;width:35px;height:35px;background:#f2ddb4}
+#outing [data-close]:hover,#outing [data-help][aria-pressed=true]{background:#f9c497}
+#outing .book-tabs{display:flex;gap:6px;margin:10px 0 0 9px}
+#outing [data-page]{position:relative;height:40px;padding:0 22px;border-radius:14px 14px 0 0;background:#f6dba9;color:#7d512a}
+#outing [data-page]:hover{background:#ffc894}
+#outing [data-page][aria-pressed=true]{background:#2e7d65;color:#fff9de}
+#outing [data-page]>svg{width:1.6em;height:1.6em}
+#outing [data-page] b{position:absolute;top:-7px;right:-3px;background:#fff9df;border:1.5px solid #e3c58d;display:grid;
+ place-items:center;width:19px;height:19px;border-radius:50%;color:var(--pine)}
+#outing [data-page] b svg{width:13px;height:13px;stroke-width:4}
+#outing .open-pages{display:grid;grid-template-columns:45% 55%;background:linear-gradient(90deg,#fffbec 0%,#fff9e8 42%,#ecd6b1 45%,#fff9e8 48%,#fffdf3);
+ border-radius:12px 19px 19px 19px;border:1px solid var(--line);box-shadow:0 3px #ecd3ab,0 5px #c89965}
+#outing .postcard{align-self:center;display:flex;align-items:center;flex-direction:column;text-align:center;padding:23px}
+#outing .paper-photo{position:relative;background:white;padding:8px 8px 14px;box-shadow:0 2px 2px #6437251f,0 7px 17px #64372526;
+ border-radius:4px;transform:rotate(-3.5deg);width:100%;margin:5px auto 11px}
+#outing .paper-photo:before{content:"";display:block;width:30%;height:23px;
+ background:repeating-linear-gradient(105deg,#acd39fd1 0 5px,#dbedb9ce 5px 10px);transform:rotate(9deg);position:absolute;top:-9px;left:36%}
+#outing img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:#f9d392}
+#outing .photo-seal{position:absolute;right:0;bottom:-7px;font-size:13px;padding:5px 12px;
+ background:#fff6d9;box-shadow:0 0 0 3px #fff6d9;rotate:7deg;border:1.5px dashed #bd6546;color:#ad5336;border-radius:12px}
+#outing .postcard p{font:700 16px/1.8 ui-serif,"STKaiti","KaiTi",serif;margin:14px auto 12px;max-width:17em;text-wrap:balance}
+#outing .postcard small{font-size:12px;color:#967047}
+#outing a.print-card,#outing .book-foot button{font-size:13px;color:#663612;padding:7px 16px;
+ border-radius:22px;background:#ffda71;box-shadow:0 3px #cd8645}
+#outing a.print-card:hover,#outing .book-foot button:hover{background:#ffc246}
+#outing .book-list{padding:17px 18px 15px 22px}
+#outing h2{margin:0 0 8px;font-size:clamp(19px,2.4vw,24px);line-height:1.5;letter-spacing:.055em}
+#outing .page-route{width:100%;border-radius:15px;gap:12px;text-align:left;justify-content:flex-start;
+ padding:12px 8px;border-bottom:1px dashed #e3bd83}
+#outing .page-route:hover:enabled,#outing .fish-sheet button:hover:enabled{background:#ffedbd}
+#outing .page-route .seal{display:grid;place-items:center;flex:none;background:#ffefd1;border:1.5px dashed #d69b59;
+ width:49px;height:49px;border-radius:50%;position:relative;rotate:-7deg}
+#outing .page-route .seal svg{width:33px;height:33px}
+#outing .page-route.stamped .seal{background:#e6f0c5;border-color:#63a371}
+#outing .seal b{position:absolute;bottom:-3px;right:-4px;background:var(--pine);display:grid;
+ place-items:center;border:2px solid #fff6d7;color:white;width:21px;height:21px;border-radius:50%}
+#outing .seal b svg{width:14px!important;height:14px!important;stroke-width:4}
+#outing strong{font-size:16px;line-height:1.42}
+#outing .page-route .route-title small{display:block;font-size:12px;color:#97512d;line-height:1.3;margin-top:3px}
+#outing .page-route span span,#outing .fish-sheet button span span{display:block;line-height:1.55;font-size:13px;font-weight:550;color:#865538;margin-top:3px}
+#outing .page-route em,#outing .fish-sheet em{display:flex;align-items:center;font-style:normal;color:var(--pine);margin-top:4px;font-size:12px}
+#outing .trip-arrow{display:flex;align-items:center;white-space:nowrap;margin-left:auto;flex:none;color:var(--pine);font-size:13px}
+#outing .trip-arrow svg{width:17px}
+#outing,#stamp-note{--ribbon:#66baf1}
+#outing .book-gift{display:flex;align-items:center;gap:8px;margin:14px 0 0}
+#outing .book-gift .token,#outing .book-gift .locked,#outing .book-gift a{display:grid;place-items:center;
+ border-radius:50%;width:44px;height:44px;padding:0}
+#outing .token{background:#f4e6c7;border:1px dashed #c69455;filter:grayscale(.85);opacity:.55}
+#outing .token.collected{background:#fff2c2;border:2px solid #f1c077;filter:none;opacity:1}
+#outing .token svg{width:29px;height:29px}
+#outing .locked svg,#outing a.print-card svg{width:24px;height:24px}
+#outing .book-list{align-self:center}
+#outing .page-route{padding-block:clamp(12px,2.8vh,26px)}
+#outing .route-title{flex:none}
+#outing .route-pics{display:flex;align-items:center;gap:4px;flex:1;justify-content:center;
+ font-size:clamp(13px,1.26vw,18px);color:#7e5130}
+#outing .route-pics svg{width:1.9em;height:1.9em}
+#outing .route-pics svg:nth-child(even){width:.9em;color:#caa16b}
+#outing .trip-arrow{background:#f9eacc;padding:6px;border-radius:50%}
+#outing .book-hint,#outing.explain .route-pics,#outing.explain .stars{display:none}
+#outing.explain .book-hint{display:block;font-size:12px;color:#82532f;font-weight:630;line-height:1.5}
+#outing .stars{display:flex;align-items:center;gap:7px}
+#outing .stars i{width:12px;height:12px;border:1px solid #c69258;background:#e6cfa0;border-radius:50%}
+#outing .stars i.lit{background:#e98546;box-shadow:inset 0 0 0 2px #ffa966;border-color:#ae5e2a}
+#outing .stars svg{width:27px;height:27px}
+#stamp-note span{display:flex}
+#stamp-note>svg:first-of-type{color:#247461;width:18px;stroke-width:4}
+#stamp-note b{white-space:nowrap}
+#outing .book-foot{gap:9px;flex-wrap:wrap;font-size:13px;color:#8a5330;display:flex;justify-content:center;margin:15px 0 0;text-align:center;align-items:center;min-height:27px}
+#outing .fish-sheet{grid-column:1/-1;background:#fff9eb;border-radius:inherit;padding:19px 24px}
+#outing .fish-sheet h2 small{font-size:14px;letter-spacing:normal;color:var(--pine)}
+#outing .fish-sheet>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#outing .fish-sheet button{border:1px solid #edd0a8;border-radius:20px;padding:14px;
+ gap:18px;text-align:left;justify-content:flex-start;background:#fffdf7}
+#outing .fish-sheet p{margin:1em 0 0;text-align:center}
+#outing .fish-spot{display:grid;place-items:center;flex:none;border-radius:50%;
+ background:color-mix(in srgb,var(--pond) 28%,#fffcf3);width:84px;height:84px}
+#outing .fish-spot svg{width:83%;height:auto}
+@media(max-width:800px){
+ #outing .book-list{padding:12px 8px 12px 13px}
+ #outing .page-route{gap:8px;padding:9px 4px}
+ #outing .page-route .seal{width:40px;height:40px}
+ #outing .page-route .seal svg{width:27px;height:27px}
+ #outing .page-route span span{font-size:12px}
+ #outing strong{font-size:14px}
+ #outing .postcard{padding:18px}
+ #outing .fish-sheet{padding:13px}
+ #outing .fish-sheet button{gap:10px;padding:10px}
+ #outing .fish-spot{width:62px;height:62px}
+}
+@media(max-width:650px){
+ #outing-open{height:39px;width:42px;padding:4px;justify-content:center}
+ #outing-open.town{right:168px}
+ #outing-open.wild{bottom:13px;left:12px}
+ #outing-open span,#outing-open kbd{display:none}
+ #stamp-note{top:115px;right:10px;padding:7px 13px;font-size:12px}
+ #outing .open-pages{display:block;background:#fffbed}
+ #outing .postcard{flex-flow:row wrap;gap:4px 13px;justify-content:center;padding:12px 14px 6px}
+ #outing .paper-photo{flex:0 0 43%;margin:5px 0;padding:5px 5px 9px}
+ #outing .paper-photo:before{height:14px}
+ #outing .photo-seal{font-size:10px;padding:2px 6px}
+ #outing .postcard p{flex:1 0 40%;font-size:14px;line-height:1.58;margin:0;min-width:0}
+ #outing .book-gift{margin:0;display:grid;grid-template-columns:auto auto;gap:5px}
+ #outing .book-gift .token,#outing .book-gift a,#outing .book-gift .locked{width:36px;height:36px}
+ #outing .book-gift .token svg{width:24px;height:24px}
+ #outing .route-pics{gap:2px}
+ #outing [data-page]>svg{width:18px;height:18px}
+ #outing .book-list{padding:6px 10px 10px}
+ #outing .book-head{gap:7px}
+ #outing h1{font-size:17px;letter-spacing:0;gap:4px}
+ #outing h1 svg{width:26px}
+ #outing h2{margin-bottom:2px;font-size:18px}
+ #outing .book-head span{font-size:11px;padding-inline:7px}
+ #outing .book-tabs{margin:7px 4px 0;gap:4px}
+ #outing [data-page]{flex:1;height:36px;padding:0 2px;font-size:12px}
+ #outing .route-pics svg{width:1.58em;height:1.58em}
+ #outing .fish-sheet>div{grid-template-columns:1fr;gap:7px}
+ #outing .fish-sheet button{padding:6px 12px}
+ #outing .fish-sheet p,#outing .book-foot,#outing .book-gift{font-size:12px}
+}
+@media(max-height:500px) and (min-width:651px){
+ #outing-open.wild{height:38px;left:12px;bottom:12px}
+ #outing .notebook{padding-top:7px}
+ #outing .book-head{position:absolute;right:18px;top:10px}
+ #outing .book-head h1{display:none}
+ #outing .book-tabs{margin-top:2px}
+ #outing [data-page]{padding:0 10px;height:31px}
+ #outing .book-gift{margin-top:6px}
+ #outing .page-route{padding:5px;gap:7px}
+ #outing .page-route span span{font-size:12px}
+ #outing .page-route .seal{width:36px;height:36px}
+ #outing .page-route .seal svg{width:26px;height:26px}
+ #outing .book-list{padding-block:5px}
+ #outing .book-foot{margin-top:8px}
+ #outing .postcard{padding:10px}
+ #outing .paper-photo{width:80%;max-width:33vh}
+ #outing .postcard p{font-size:13px;margin:7px}
+}

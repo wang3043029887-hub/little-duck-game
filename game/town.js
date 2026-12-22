@@ -1,143 +1,188 @@
-import {townMap} from './town-map.js?v=2'
-import {makeLane,bend,curb} from './lane.js?v=3'
-import {hairBow,fittingRoom} from './bows.js?v=2'
+import {townMap} from './town-map.js?v=27.1'
+import {makeLane,bend,curb} from './lane.js?v=6'
+import {gateZ} from './gate-path.mjs'
+import {places,nearby,shortPlace} from './town-life.mjs'
+import {prepareStreet,prepareRoom} from './town-models.js'
+import {icon} from './town-icons.js'
+import {softShadow} from './town-clay.js'
+import {createWorkrooms} from './town-rooms.js'
+import {createBook} from './outing-book.js'
+import {taskFor} from './outing.mjs'
+import {accessories} from './outfit.js'
+import {boutique as buildBoutique} from './boutique.js'
+import {makeMeadowGate} from './meadow-gate.js?v=3'
+import {makeHorizon} from './town-horizon.js?v=2'
+import {streetPoint,streetStep,toward} from './town-walk.mjs'
+import {walkMarker} from './town-marker.js?v=2'
+import {townReaction} from './town-reaction.js?v=28-face1'
+import {createDuckExpression} from './jump-face.js?v=28-face1'
+import {createTownView,frameTown} from './town-view.mjs?v=3'
+import {fittingRoom} from './bows.js'
 import {cameraMovement} from './movement.mjs'
-import {createShopMotion} from './shop-motion.js'
+import {createShopMotion} from './shop-motion.js?v=28-face1'
 import {sound} from './sound.js'
 import * as T from 'three'
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js'
-import {createControls} from './controls.mjs'
-import {save,persist,glasses} from './world.js'
+import {createControls,bindViewDrag,mountTurnSpeed,turnSpeed} from './controls.mjs?v=27'
+import {persist} from './world.js'
 
 const $ = selector=>document.querySelector(selector)
 const canvas = $('canvas')
 const renderer = new T.WebGLRenderer({canvas,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 const scene = new T.Scene()
-const camera = new T.PerspectiveCamera(46,16/9,.05,80)
+const camera = new T.PerspectiveCamera(46,16/9,.05,190)
+// The street widens for portrait play. The fitting room keeps a portrait lens
+// so a frame in front of the eyes stays aligned at any screen aspect.
+const mirror = new T.PerspectiveCamera(32,16/9,.05,190)
+mirror.position.z=5
 const texture = new T.TextureLoader()
-const [street,shop,duck,boutique,cottage,sky,arch,seat] = await Promise.all([
-  texture.loadAsync('assets/garden.png'),texture.loadAsync('assets/fitting.png'),
-  new GLTFLoader().loadAsync('assets/duck.glb'),
-  ...['boutique','cottage'].map(name=>new GLTFLoader().loadAsync('assets/'+name+'.glb')),
-  ...['sunset','fitting-arch','fitting-seat'].map(name=>texture.loadAsync('assets/'+name+'.png'))
+const [gateModel,view,shop,duck,boutique,cottage,tree,sky,arch,seat] = await Promise.all([
+  new GLTFLoader().loadAsync('assets/meadow-arch.glb'),
+  texture.loadAsync('assets/meadow-evening.png'),texture.loadAsync('assets/fitting.png'),
+  new GLTFLoader().loadAsync('assets/duck.glb?v=24.2'),
+  ...['boutique','cottage','town-tree'].map(name=>new GLTFLoader().loadAsync('assets/'+name+'.glb')),
+  ...['town-evening','fitting-arch','fitting-seat'].map(name=>texture.loadAsync('assets/'+name+'.png')),
+  prepareStreet(),prepareRoom(new URLSearchParams(location.search).get('visit'))
 ]).catch(error=>{
   $('#loading').textContent='小镇加载失败，请刷新页面重试'
   throw error
 })
-for(const image of [street,shop,sky,arch,seat])image.colorSpace=T.SRGBColorSpace
-street.anisotropy = 8
-street.wrapS = street.wrapT = T.MirroredRepeatWrapping
-sky.repeat.set(.42,.38)
-sky.offset.set(.39,.62)
+for(const image of [view,shop,sky,arch,seat])image.colorSpace=T.SRGBColorSpace
 const haze=new T.FogExp2(0xffc48a,.027)
 scene.fog=haze
-scene.background = sky
 scene.add(new T.HemisphereLight(0xfff9ef,0xffd6b3,1.84))
 const light = new T.DirectionalLight(0xffe4ae,2.1)
 light.position.set(-4,7,4)
 scene.add(light)
 const plaza = new T.Group()
 scene.add(plaza)
-makeLane(plaza,boutique,cottage,street)
+const street=new T.Group()
+plaza.add(street)
+const bench=makeLane(street,boutique,cottage)
+const updateGate=makeMeadowGate(street,gateModel.scene,view)
+const updateHorizon=makeHorizon(plaza,sky,cottage.scene,tree.scene)
+const marker=walkMarker(plaza)
 const evening=new T.DirectionalLight(0xffbe78,2.35)
 evening.position.set(5,3,-6)
 plaza.add(evening)
 light.intensity=.68
 const player = duck.scene
-const specs = glasses(player)
-const bow=hairBow(player)
-const {room,layout}=fittingRoom(scene,bow,specs,{shop,arch,seat})
-const shopMotion = createShopMotion(player)
+const dressed=accessories(player)
+const {star}=dressed
+const {room,layout}=fittingRoom(scene,{shop,arch,seat})
 scene.add(player)
 const mixer = new T.AnimationMixer(player)
 const actions = Object.fromEntries(duck.animations.map(clip=>[clip.name,mixer.clipAction(clip)]))
 const shadow = new T.Mesh(new T.CircleGeometry(.42,48),new T.MeshBasicMaterial({color:0x491a08,transparent:true,opacity:.28}))
 shadow.rotation.x=-Math.PI/2
 plaza.add(shadow)
+const face=createDuckExpression(player)
+const reaction=townReaction(player,actions.Jump,shadow,face)
+const shopMotion=createShopMotion(player,face)
 const controls = createControls()
-const meadowURL='meadow.html?v=1214i'
-const doors = [{x:-3.22,z:0,button:$('#boutique')},{x:0,z:-30,button:$('#gate')}]
+const meadowURL='meadow.html?v=27'
+let meadowTask=''
+const toManor=new URLSearchParams(location.search).get('v')==='manor'
+function preloadMeadow(){
+  for(const path of ['park.glb','wide.glb','daisy.glb','purple.glb','spin.glb?v=24.2','lawn.png']){
+    const link=document.createElement('link')
+    link.rel='prefetch'
+    link.href='assets/'+path
+    document.head.append(link)
+  }
+}
+let prefetched=false
+const doors=places.map(place=>{
+  if(toManor && place.id==='gate')place={...place,name:'庄园'}
+  const button=document.createElement('button')
+  button.id=place.id
+  button.setAttribute('aria-label',place.name)
+  button.dataset.title=place.name
+  button.innerHTML=icon(place.id)
+  $('nav').append(button)
+  return {...place,button}
+})
+const placeById=id=>doors.find(d=>d.id===id)
+const gate=placeById('gate')
 const home = new T.Vector3(0,0,3.5)
-if(location.search.includes('return')) home.set(bend(-28),0,-28)
+const params=new URLSearchParams(location.search)
+const streetView=params.get('view')==='street' && !params.has('return')
+if(params.has('return'))home.set(bend(-28),0,-28)
+if(streetView)home.set(bend(-10.45)-2.58,0,-10.45)
+if(params.get('view')==='shops' && !params.has('return'))home.set(bend(-1.45)+.09,0,-1.45)
+const firstDoor=!params.has('return') && placeById(params.get('visit'))
+if(firstDoor && firstDoor!==gate)home.set(bend(firstDoor.z)+firstDoor.x,curb(firstDoor.x),firstDoor.z)
 player.position.copy(home)
-player.rotation.y=-Math.PI/2
-let preview=false, shopping=false, target=null, action=null, orbit=0, drag=null, turn=0
+player.rotation.y=streetView || params.get('view')==='shops'?Math.PI/2:-Math.PI/2
+let shopping=false, target=null, action=null, turn=0
+const clickHint=$('.click-walk'),dragHint=$('.drag-view')
+const zoomHint=$('.zoom-view')
+const townView=createTownView()
+const turnPanel=$('#turn-settings')
+mountTurnSpeed(turnPanel.querySelector('.turn-speed'))
+let adjusting=false
+turnPanel.addEventListener('beforetoggle',e=>{
+  adjusting=e.newState==='open'
+  if(adjusting){endGesture();controls.reset()}
+})
+const walkingTo=$('#walking-to')
+walkingTo.lastElementChild.innerHTML=icon('pause')
+$('#stand-up').innerHTML=icon('walk',true)
+$('#exit').innerHTML=icon('back')
+let routeLength=0
+walkingTo.onclick=()=>{destination(null);walkingTo.blur()}
+function destination(goal,surface=null){
+  reaction.clear()
+  if(goal!==gate)meadowTask=''
+  target=goal
+  walkingTo.hidden=!goal?.id
+  if(goal?.id){
+    prepareRoom(goal.id)
+    const p=player.position
+    routeLength=Math.hypot(p.x-bend(p.z)-goal.x,p.z-goal.z)||1
+    const task=taskFor(meadowTask)
+    walkingTo.title='前往'+(task?.name??goal.name)+' · 停下 (Esc)'
+    walkingTo.firstElementChild.innerHTML=icon(goal.id)+(goal===gate&&!task?goal.name:shortPlace[goal.id])+(task?icon('right')+icon(task.icon,true):'')
+    walkingTo.style.setProperty('--walk','0%')
+  }
+  marker.set(surface)
+  clickHint.classList.toggle('active',!!surface)
+}
+function endGesture(){
+  viewDrag.cancel()
+  canvas.classList.remove('over-duck')
+}
 function resize(){
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect=innerWidth/innerHeight
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(.4245*Math.max(1,16/9/camera.aspect)))
   camera.updateProjectionMatrix()
+  mirror.aspect=camera.aspect
+  mirror.updateProjectionMatrix()
 }
 resize()
 addEventListener('resize',()=>{
   resize()
   // While the map pauses animation, resizing still clears the WebGL canvas.
-  if(map.open)renderer.render(scene,camera)
+  if(map.open||book.open)renderer.render(scene,shopping?mirror:camera)
 })
 persist()
-const items=[
-  {mesh:bow,owned:'bowOwned',on:'bowOn',label:'黑缎蝴蝶结'},
-  {mesh:specs,owned:'owned',on:'wearing',label:'可可圆框眼镜'}
-]
-let selected=0
-const slots=[...document.querySelectorAll('#rail button')]
-function updateShop(){
-  const item=items[selected]
-  items.forEach((a,i)=>{
-    a.mesh.visible=i===selected?preview:!!save[a.on]
-    slots[i].setAttribute('aria-pressed',i===selected)
-    slots[i].classList.toggle('worn',!!save[a.on])
-  })
-  $('#rail').style.setProperty('--slot',selected)
-  $('#try').hidden=!!save[item.owned]
-  $('#try').textContent=preview?'摘下看看':'试戴'
-  $('#buy').textContent=save[item.owned]?(save[item.on]?'摘下':'戴上'):
-    (save.coins<3?'去草坪捡金币':'购买并戴上')
-  $('#detail').hidden=!!save[item.owned]
-  $('#detail').textContent=save.coins<3?'还差 '+(3-save.coins)+' 枚金币':'3 枚金币'
-}
-function select(i){
-  selected=i
-  const a=items[i]
-  preview=!save[a.owned]||!!save[a.on]
-  updateShop()
-  shopMotion.react(preview)
-}
-slots.forEach((button,i)=>button.onclick=()=>{
-  if(i===selected && !save[items[i].owned])return $('#try').click()
-  if(i===selected)return
-  select(i)
-  sound(preview?'on':'off')
-})
-const rail=$('#rail')
-let start=null
-rail.onpointerdown=e=>{start=e.clientX}
-rail.onpointercancel=()=>start=null
-rail.onpointerup=e=>{
-  if(start!==null && Math.abs(e.clientX-start)>12){
-    const i=Number(e.clientX>start)
-    if(i!==selected)slots[i].click()
-  }
-  start=null
-}
-rail.onwheel=e=>{
-  const i=Number((e.deltaX||e.deltaY)>0)
-  if(i!==selected)slots[i].click()
-}
 function changeShop(open){
   sound(open?'door':'leave')
+  book.hidden=open
   shopping=open
+  if(parent!==window)parent.postMessage({type:'heya-studio',active:open},location.origin)
   room.visible=open
-  drag=null
-  target=null
+  endGesture()
+  destination(null)
   controls.reset()
   plaza.visible=!open
   $('nav').hidden=open
   $('.guide').hidden=open
   $('.help').hidden=true
   $('#shop').hidden=$('#exit').hidden=!open
-  scene.background=open?shop:sky
+  scene.background=open?shop:null
   scene.fog=open?null:haze
   light.intensity=open?2.1:.68
   if(open){
@@ -146,99 +191,232 @@ function changeShop(open){
     shopMotion.enter()
     home.copy(player.position)
     turn=0
-    select(selected)
+    wardrobe.open()
   }else{
     shopMotion.leave()
-    items.forEach(a=>a.mesh.visible=!!save[a.on])
+    wardrobe.close()
     player.scale.setScalar(1)
     player.position.copy(home)
     player.rotation.y=-Math.PI/2
   }
 }
-function changeAccessory(on){
-  preview=on
-  updateShop()
-  shopMotion.react(on)
-}
-$('#try').onclick=()=>{
-  sound(preview?'off':'on')
-  changeAccessory(!preview)
-}
-$('#buy').onclick=()=>{
-  const {owned,on}=items[selected]
-  if(!save[owned]){
-    if(save.coins<3){location.href=meadowURL;return}
-    sound('buy')
-    save.coins-=3
-    save[owned]=true
-  }else sound(save[on]?'off':'on')
-  save[on]=!save[on]
-  persist()
-  changeAccessory(save[on])
-}
 $('#exit').onclick=()=>changeShop(false)
 function nearDoor(){
-  return doors.find(d=>Math.hypot(player.position.x-bend(d.z)-d.x,player.position.z-d.z)<1.24)
+  return nearby(doors,player.position)
 }
+let crossing=false
+function crossGate(){
+  if(crossing)return
+  crossing=true
+  const onward=meadowTask?'&trip='+meadowTask:''
+  destination(null)
+  endGesture()
+  controls.reset()
+  sound('door')
+  document.body.inert=true
+  document.documentElement.classList.add('crossing')
+  setTimeout(()=>location.href=(toManor&&!onward?'manor.html?from=gate':meadowURL+'&from=gate'+onward),matchMedia('(prefers-reduced-motion: reduce)').matches?0:360)
+}
+addEventListener('pageshow',e=>{
+  if(!e.persisted || !crossing)return
+  crossing=false
+  document.body.inert=false
+  document.documentElement.classList.remove('crossing')
+  player.position.set(bend(-28),0,-28)
+})
+let resting=false
+const seatShadow=softShadow(.92,.31,.86)
+seatShadow.visible=false
+bench.add(seatShadow)
+seatShadow.position.set(0,.515,.284)
+seatShadow.rotation.x+=.11
+const pose=['L_','R_'].map(side=>['Thigh','Shin','Foot'].map(name=>{
+  const joint=player.getObjectByName(side+name)
+  return {joint,rest:joint.quaternion.clone()}
+}))
+function streetUI(visible){
+  book.hidden=!visible
+  destination(null)
+  endGesture()
+  controls.reset()
+  $('nav').hidden=$('.guide').hidden=!visible
+  $('.help').hidden=true
+}
+const book=createBook({
+  area:'town',
+  prepare(){
+    if(crossing||rooms.open||resting||shopping||map.open)return false
+    endGesture()
+    controls.reset()
+    reaction.clear()
+    keys.forEach(k=>k.classList.remove('lit'))
+  },
+  go(task,index){
+    if(index===0)visit(placeById(task.place))
+    else{meadowTask=task.id;visit(gate)}
+    return true
+  },
+  equip:on=>{
+    star.visible=on
+    if(shopping)wardrobe.refresh()
+  }
+})
+dressed.apply(book.data)
+const wardrobe=buildBoutique($('#shop'),dressed,book,shopMotion,meadowURL,room)
+addEventListener('outfit-change',()=>{
+  if(shopping)wardrobe.refresh()
+  else dressed.apply(book.data)
+})
+const rooms=createWorkrooms(renderer,canvas,player,shopMotion,id=>{
+  streetUI(true)
+  sound('leave')
+  if(id)visit(placeById(id))
+},book)
+function stand(){
+  resting=false
+  seatShadow.visible=false
+  shadow.visible=true
+  for(const leg of pose)for(const {joint,rest} of leg)joint.quaternion.copy(rest)
+  $('#stand-up').hidden=true
+  shopMotion.leave()
+  player.position.copy(home)
+  player.rotation.y=-Math.PI/2
+  streetUI(true)
+}
+$('#stand-up').onclick=stand
 function enter(door){
-  if(door===doors[0]) changeShop(true)
-  if(door===doors[1]) location.href=meadowURL
+  if(door.id==='boutique')return changeShop(true)
+  streetUI(false)
+  if(door.id==='bench'){
+    resting=true
+    home.copy(player.position)
+    mixer.stopAllAction()
+    action=null
+    shopMotion.enter()
+    player.position.copy(bench.localToWorld(new T.Vector3(0,.423,.412)))
+    player.rotation.y=bench.rotation.y-Math.PI/2-.19
+    shadow.visible=false
+    seatShadow.visible=true
+    $('#stand-up').hidden=false
+    sound('on')
+  }else{
+    sound('door')
+    mixer.stopAllAction()
+    action=null
+    rooms.enter(door.id)
+  }
 }
 function visit(door){
-  if(nearDoor()===door) enter(door)
-  else target=door
+  if(!door || crossing || shopping || resting || rooms.open)return
+  if(door!==gate && nearDoor()===door)enter(door)
+  else destination(door)
 }
+$('.help').onclick=()=>visit(nearDoor())
 for(const door of doors) door.button.onclick=()=>visit(door)
 
 const keys=document.querySelectorAll('.pad kbd')
 const map=townMap(player,doors,visit,()=>{
-  drag=null
+  reaction.clear()
+  endGesture()
   controls.reset()
   keys.forEach(key=>key.classList.remove('lit'))
-})
+},{renderer,gate:gateModel.scene,boutique:boutique.scene})
 addEventListener('keydown',e=>{
-  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return
+  if(crossing||adjusting||e.repeat)return
+  if((e.metaKey||e.ctrlKey||e.altKey)&&!(rooms.open&&(e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)))return
+  if(rooms.open){rooms.key(e);return}
+  if(e.code==='KeyJ'){book.toggle();return}
+  if(book.open)return
+  if(resting){
+    if(['Escape','KeyE','KeyW','KeyA','KeyS','KeyD'].includes(e.code)||e.code.startsWith('Arrow'))stand()
+    return
+  }
   if(shopping){
-    if(e.code==='ArrowRight'||e.code==='ArrowLeft')slots[1-selected].click()
+    wardrobe.key(e)
+    if(e.code==='KeyA'||e.code==='KeyD')turn+=e.code==='KeyA'?-.44:.44
+    if(e.code==='KeyR')turn=0
     if(e.code==='Escape')changeShop(false)
     return
   }
   if(e.code==='KeyM'){map.toggle();return}
   if(map.open)return
-  if(e.code==='KeyE'){enter(nearDoor());return}
-  if(e.code==='KeyR')orbit=0
+  if(e.code==='Escape'){destination(null);endGesture();return}
+  if(e.code==='KeyE'){visit(nearDoor());return}
+  if(e.code==='KeyR'){endGesture();townView.reset()}
   if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code)){
     e.preventDefault()
-    target=null
+    destination(null)
     controls.press(e.code,e.timeStamp)
   }
 })
 addEventListener('keyup',e=>controls.release(e.code))
-addEventListener('blur',()=>controls.reset())
-canvas.onpointerdown=e=>{drag=e.clientX;canvas.setPointerCapture(e.pointerId)}
-canvas.onlostpointercapture=()=>drag=null
-canvas.onpointermove=e=>{
-  if(drag===null)return
-  const dx=(e.clientX-drag)/innerWidth
-  if(shopping)turn+=dx*7
-  else orbit=T.MathUtils.clamp(orbit+dx*6,-1.4,1.4)
-  drag=e.clientX
+function loseFocus(){endGesture();controls.reset();destination(null)}
+addEventListener('blur',loseFocus)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
+const ray=new T.Raycaster()
+function clickStreet(e){
+  const box=canvas.getBoundingClientRect()
+  const x=2*(e.clientX-box.left)/box.width-1,y=1-2*(e.clientY-box.top)/box.height
+  if(Math.abs(x)>1 || Math.abs(y)>1)return
+  ray.setFromCamera({x,y},camera)
+  // Only the first solid surface counts. Don't send the duck behind a shop or pillar.
+  const hit=ray.intersectObject(street,true).find(h=>!h.object.material.transparent)
+  if(reaction.hit(ray,hit)){
+    if(reaction.busy)return
+    destination(null)
+    mixer.stopAllAction()
+    action=null
+    reaction.greet()
+    return
+  }
+  if(hit?.object.userData.portal)return visit(gate)
+  for(let part=hit?.object;part && part!==street;part=part.parent){
+    if(part.userData.destination)return visit(placeById(part.userData.destination))
+  }
+  if(!hit?.object.userData.walkable)return
+  if(hit.object.isInstancedMesh && hit.face.normal.y<.5)return
+  const point=streetPoint(hit.point)
+  if(point)destination(point,hit.point)
 }
+canvas.addEventListener('wheel',e=>{
+  if(shopping || book.open || map.open || resting || rooms.open || crossing || e.ctrlKey || e.metaKey || !e.deltaY)return
+  e.preventDefault()
+  townView.wheel(e,innerHeight)
+},{passive:false})
+const viewDrag=bindViewDrag(canvas,{
+  enabled:()=>!adjusting && !book.open && !map.open && !crossing && !resting && !rooms.open,
+  turn({dx}){
+    dragHint.classList.toggle('active',!shopping)
+    if(shopping)turn+=dx/innerWidth*7
+    else townView.drag(player.position,dx*turnSpeed/innerWidth)
+  },
+  tap(e){if(!shopping)clickStreet(e)},
+  end(){
+    dragHint.classList.remove('active')
+    canvas.classList.remove('over-duck')
+  }
+})
+canvas.addEventListener('pointermove',e=>{
+  if(!viewDrag.active && !shopping && !rooms.open && !resting && e.pointerType==='mouse'){
+    const dy=(e.clientY-crown.y)/duckHeight
+    canvas.classList.toggle('over-duck',dy>.03 && dy<.96 &&
+      Math.abs(e.clientX-crown.x)<duckHeight*(dy<.62 ? .32 : .28))
+  }
+})
 const clock=new T.Clock()
 const projected=new T.Vector3()
-function walk(dt){
+const crown=new T.Vector3()
+let duckHeight=0
+function walk(dt,yaw){
   const input=controls.sample()
-  let {x,z}=cameraMovement(input,camera.rotation.y)
-  if(target){
-    const p=player.position
-    const dz=target.z-p.z
-    const dx=bend(p.z+T.MathUtils.clamp(dz,-2,2))+target.x*Math.max(0,1-Math.abs(dz)/5)-p.x
-    const length=Math.hypot(dx,dz)
-    if(length<.19){enter(target);target=null;return}
-    x=dx/length
-    z=dz/length
-  }
-  const gait=target?'Walk':input.gait
+  const p=player.position
+  if((target || reaction.active) && (input.x || input.z))destination(null)
+  const gait=target?.id&&routeLength>6?'FastWalk':target?'Walk':input.gait
+  const stride=dt*(gait==='FastWalk'?4.6:2.65)
+  // Aim past the sill so a click on the meadow and a manual step cross the same plane.
+  const goal=target===gate?{x:0,z:gateZ-.65}:target
+  const move=goal?toward(p,goal,stride):cameraMovement(input,yaw)
+  const x=goal?move.x:move.x*stride,z=goal?move.z:move.z*stride
   const next=actions[gait]
   if(next!==action){
     action?.fadeOut(.12)
@@ -246,51 +424,146 @@ function walk(dt){
     action?.reset().fadeIn(.12).play()
   }
   if(x||z){
-    const speed=dt*(gait==='FastWalk'?4.6:2.65)
-    const p=player.position
-    p.z=T.MathUtils.clamp(p.z+speed*z,-30.3,13)
-    p.x=bend(p.z)+T.MathUtils.clamp(p.x+speed*x-bend(p.z),-3.34,3.34)
+    const step=streetStep(p,x,z)
+    p.z=step.z
+    p.x=step.x
+    if(step.crossed)crossGate()
     p.y=curb(p.x-bend(p.z))
     const delta=Math.atan2(x,z)-Math.PI/2-player.rotation.y
     player.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-16*dt))
   }
+  if(move.arrived && !crossing){
+    if(target?.id){enter(target);return}
+    destination(null)
+  }
+  if(target?.id){
+    const left=Math.hypot(p.x-bend(p.z)-target.x,p.z-target.z)
+    walkingTo.style.setProperty('--walk',Math.round(100*(1-Math.min(1,left/routeLength)))+'%')
+  }
+  const landing=marker.update(camera,dt,p)
   shadow.position.copy(player.position)
   shadow.position.y+=.009
   const near=nearDoor()
-  $('.help').hidden=!near
-  if(near) $('.help').textContent=near===doors[0]?'E　蝴蝶结衣铺':'E　草坪副本'
+  $('.help').hidden=!near || !!target || crossing || reaction.active
+  $('.help').classList.toggle('gate-hint',near===gate)
+  const hint=$('.help')
+  if(near&&hint.dataset.place!==near.id){
+    hint.dataset.place=near.id
+    hint.title=near===gate?(toManor?'穿门去庄园':'穿门去草坪'):near.id==='bench'?'坐一会儿':near.name
+    hint.setAttribute('aria-label','E '+hint.title)
+    hint.innerHTML='<kbd>E</kbd>'+icon(near.id)+(near===gate&&toManor?'庄园':shortPlace[near.id])
+  }
   const active=[input.z<0,input.x<0,input.z>0,input.x>0]
   keys.forEach((key,i)=>key.classList.toggle('lit',active[i]))
+  // Keep door shortcuts clear of the duck, even at the closest zoom.
+  crown.set(p.x,p.y+1.02,p.z).project(camera)
+  crown.x=(1+crown.x)*.5*innerWidth
+  crown.y=(1-crown.y)*.5*innerHeight
+  duckHeight=(1-projected.copy(p).project(camera).y)*.5*innerHeight-crown.y
+  const pins=[]
+  const spacing=T.MathUtils.clamp(innerWidth*.036,36,48)+7
   for(const door of doors){
-    projected.set(door.x+bend(door.z),.27,door.z).project(camera)
-    if(door.z>player.position.z+3)projected.set(-.86,-.45,0)
-    door.button.style.left=T.MathUtils.clamp((projected.x+1)*50,5,95)+'%'
-    door.button.style.top=T.MathUtils.clamp((1-projected.y)*50,16,82)+'%'
+    const ahead=p.z-door.z
+    const hidden=door!==gate && (ahead<-.65 || ahead>12 || door===near)
+    door.button.hidden=hidden
+    if(hidden)continue
+    const atGate=door===gate && player.position.z-gateZ<10
+    door.button.classList.toggle('at-gate',atGate)
+    projected.set(door.x+bend(door.z),atGate?2.35:door===gate?.27:.57,door.z).project(camera)
+    if(projected.z< -1 || projected.z>1 || Math.abs(projected.x)>1.14 || Math.abs(projected.y)>1.14){
+      door.button.hidden=true
+      continue
+    }
+    const left=T.MathUtils.clamp((projected.x+1)*50,8,92)
+    const dx=Math.abs(left*.01*innerWidth-crown.x)
+    let top=T.MathUtils.clamp((1-projected.y)*50,16,82)
+    // Ease the shortcut around the crown as it moves sideways. A hard
+    // overlap check makes it jump by a whole button's height in close-ups.
+    const clearance=duckHeight*.4+28
+    const gap=top*.01*innerHeight-crown.y
+    const side=T.MathUtils.smoothstep(dx,clearance,clearance*1.85)
+    const below=T.MathUtils.smoothstep(gap,duckHeight+24,duckHeight+24+clearance)
+    top-=Math.max(0,gap+38)*(1-side)*(1-below)*100/innerHeight
+    // Separate the far gate and shop shortcuts when the street turns.
+    let pinY=top*.01*innerHeight
+    const pinX=left*.01*innerWidth
+    for(const pin of pins){
+      const horizontal=Math.abs(pinX-pin.x)
+      if(horizontal>=spacing)continue
+      const separation=Math.sqrt(spacing*spacing-horizontal*horizontal)
+      if(Math.abs(pinY-pin.y)<separation)pinY=pin.y-separation
+    }
+    pins.push({x:pinX,y:pinY})
+    top=pinY*100/innerHeight
+    const dy=top*.01*innerHeight-crown.y
+    door.button.classList.toggle('behind-reply',reaction.active &&
+      dx<Math.max(148,duckHeight*.48+28) && dy>-.36*duckHeight-110 && dy<32)
+    door.button.style.left=left+'%'
+    door.button.style.top=top+'%'
+    const overlap=landing && Math.hypot((left/100-(landing.x+1)/2)*innerWidth,
+      (top/100-(1-landing.y)/2)*innerHeight)<48
+    door.button.classList.toggle('by-marker',!!overlap)
     door.button.classList.toggle('near',near===door)
   }
 }
 $('#loading').remove()
+if(firstDoor && firstDoor!==gate)enter(firstDoor)
+const requested=taskFor(params.get('trip'))
+if(params.has('return')&&requested&&placeById(requested.place)){
+  history.replaceState(null,'','index.html?return&v=27')
+  visit(placeById(requested.place))
+}
+let mapOnStart=params.has('map')&&!firstDoor&&!requested
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.08)
-  if(map.open)return
+  if(map.open || book.open || crossing)return
+  if(rooms.open){rooms.render(dt);return}
+  if(resting){
+    const p=player.position
+    shopMotion.update(dt)
+    camera.position.set(p.x+2.28,p.y+1.03,p.z+1.894)
+    camera.lookAt(p.x,p.y+.475,p.z)
+    // The rig faces +X. Fold the short legs forward over the seat edge.
+    for(const [i,leg] of pose.entries()){
+      leg[0].joint.rotation.z=1.32
+      leg[1].joint.rotation.z=-.77
+      leg[2].joint.rotation.z=-.82+.115*Math.sin(clock.elapsedTime*3+i*Math.PI)
+    }
+    updateGate(dt,p,camera)
+    updateHorizon(dt)
+    renderer.render(scene,camera)
+    return
+  }
   if(!shopping){
     const p=player.position
-    const offset=p.x-bend(p.z)
-    const cx=bend(p.z+5.15)+T.MathUtils.clamp(offset*.66+orbit,-2.3,2.3)
-    camera.position.set(cx,1.52,p.z+5.15)
-    camera.lookAt(p.x*.82+bend(p.z)*.18-.65,.97,p.z)
-    camera.updateMatrixWorld()
-    walk(dt)
+    const approach=1-T.MathUtils.smoothstep(p.z-gateZ,3,16)
+    if(approach>0 && !prefetched){
+      prefetched=true
+      if(!navigator.connection?.saveData)preloadMeadow()
+    }
+    townView.update(p,dt)
+    zoomHint.classList.toggle('active',townView.zooming)
+    const yaw=frameTown(camera,p,townView.orbit,approach,townView.zoom)
+    walk(dt,yaw)
+    if(shopping || resting || rooms.open)return
+    updateGate(dt,p,camera)
+    updateHorizon(dt)
   }
   if(shopping){
     shopMotion.update(dt)
-    camera.position.set(0,0,5)
-    camera.rotation.set(0,0,0)
-    const h=10*Math.tan(T.MathUtils.degToRad(camera.fov/2))
-    layout(h,camera.aspect,player)
+    wardrobe.update(dt)
+    const h=10*Math.tan(T.MathUtils.degToRad(mirror.fov/2))
+    layout(h,mirror.aspect,player)
     player.rotation.y=-Math.PI/2+Math.atan2(-player.position.x,5)+turn
 
   }else player.scale.setScalar(1)
-  if(!shopping)mixer.update(dt)
-  renderer.render(scene,camera)
+  if(!shopping){
+    mixer.update(dt)
+    reaction.update(dt,camera)
+  }
+  renderer.render(scene,shopping?mirror:camera)
+  if(mapOnStart){
+    mapOnStart=false
+    if(!map.open&&!shopping&&!rooms.open&&!resting&&!book.open)map.toggle()
+  }
 })

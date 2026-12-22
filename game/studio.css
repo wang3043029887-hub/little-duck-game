@@ -18,6 +18,10 @@ body.shooting canvas:active{cursor:grabbing}
 .studio-head button{height:42px;pointer-events:auto}
 #leave{width:42px;padding:0}
 #leave svg{width:22px;height:22px}
+#studio #shoot-hint{display:flex;align-items:center;gap:7px;padding:6px 12px;pointer-events:auto}
+#studio #shoot-hint svg{width:25px;height:25px}
+#review svg{height:22px;width:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#studio .studio-bar #face svg,#studio .studio-bar #album svg{width:33px;height:33px}
 #shoot-hint,#rec-time,#notice{position:fixed;left:50%;transform:translateX(-50%);border-radius:22px;background:#143a36cc;color:#fffefa;white-space:nowrap;padding:9px 15px;font-size:13px;pointer-events:none}
 #rec-time{font-variant-numeric:tabular-nums}
 #rec-time::before{content:"";display:inline-block;background:#ff604e;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}

@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {save} from './world.js'
 
-export function hairBow(model){
+export function hairBow(model,color=0x22202b){
   const bow=new T.Group()
   bow.name='Black satin bow'
-  const satin=new T.MeshStandardMaterial({color:0x22202b,roughness:.37,side:T.DoubleSide})
+  const satin=new T.MeshStandardMaterial({color,roughness:.37,side:T.DoubleSide})
   // Tapered, pleated loops with a rounded outer fold. Local X faces forward.
   for(const side of [-1,1]){
     const geo=new T.SphereGeometry(1,48,32)
@@ -31,15 +31,10 @@ export function hairBow(model){
   return bow
 }
 
-export function fittingRoom(scene,bow,specs,{shop,arch,seat}){
+export function fittingRoom(scene,{shop,arch,seat}){
   const room=new T.Group()
   scene.add(room)
   room.visible=false
-  function disc(parent,r,h,y,color){
-    const part=new T.Mesh(new T.CylinderGeometry(r,r,h,64),new T.MeshStandardMaterial({color}))
-    part.position.y=y
-    parent.add(part)
-  }
   // Match the arch, upholstered seat and the real-time duck in screen space.
   // Keep all the scenery inside the room so it disappears on the street.
   const plane=new T.PlaneGeometry(1,1)
@@ -60,6 +55,7 @@ export function fittingRoom(scene,bow,specs,{shop,arch,seat}){
     return map
   }
   const wall=panel(crop(.734,0,.24,1),3.5)
+  const rightWall=panel(crop(.974,0,-.24,1),3.5)
   const floor=panel(crop(.54,0,.46,.172),3.3)
   const curtain=panel(arch,3)
   const cushion=panel(seat,2.5)
@@ -76,44 +72,30 @@ export function fittingRoom(scene,bow,specs,{shop,arch,seat}){
   softShadow.colorSpace=T.SRGBColorSpace
   const baseShadow=panel(softShadow,2.7)
   const footShadow=panel(softShadow,2.2)
-  const displays=[bow,specs].map((item,i)=>{
-    const stand=new T.Group()
-    const copy=item.clone()
-    copy.visible=true
-    copy.position.set(0,0,0)
-    copy.rotation.set(0,-Math.PI/2,0)
-    copy.scale.setScalar(i?.23:.45)
-    copy.updateMatrixWorld(true)
-    const box=new T.Box3().setFromObject(copy,true)
-    copy.position.sub(box.getCenter(new T.Vector3()))
-    copy.position.y+=box.getSize(new T.Vector3()).y/2+.016
-    stand.add(copy)
-    disc(stand,.074,.012,.006,0xa65429)
-    disc(stand,.075,.004,.013,0xffbe62)
-    room.add(stand)
-    return stand
-  })
+  const cabinetShadow=panel(softShadow,2.1)
+  const wallShadow=panel(softShadow,2.9)
   return {room,layout(h,aspect,player){
-    const portrait=aspect<=1
-    const width=Math.min(portrait?1.02:.57,.79/aspect)
-    const height=Math.min(portrait?.72:.86,width*aspect*1.18)
-    const x=portrait?.5:Math.min(.303,.48-width*.375)
-    const base=portrait?.76:.823
-    const scale=Math.min(.405,height*.48,width*aspect*.58)
+    const width=innerWidth,height=innerHeight
+    const box=room.userData.caseLayout
+    const {portrait}=box
+    const top=(box.bottom-box.height)/height
+    const base=portrait?top*.82:.823
+    const w=Math.min(portrait?1.02:.49,(portrait?base*1.1:.79)/aspect)
+    const heightLimit=Math.min(portrait?base*1.04:.86,w*aspect*1.18)
+    const x=portrait?.5:.266
+    const scale=Math.min(.405,heightLimit*.48,w*aspect*.58)
     room.scale.setScalar(h)
-    const cover=portrait?1:.474
-    wall(cover/2,.5,cover,1,aspect,h)
+    // Only use the blank bay of fitting.png. Both old shelves stay outside the crop.
+    wall(portrait?.5:.25,.5,portrait?1:.501,1,aspect,h)
+    rightWall(.75,.5,portrait?0:.501,1,aspect,h)
+    cabinetShadow(box.x/width,box.bottom/height-.01,box.width*1.38/width,box.height*.155/height,aspect,h)
+    wallShadow(box.x/width,(box.bottom-box.height*.45)/height,box.width*1.55/width,box.height*1.54/height,aspect,h)
     floor(.5,.914,1,.172,aspect,h)
-    curtain(x+.014*width,base-.45*height,width,height,aspect,h)
-    baseShadow(x,base+.076*height,width*.8,height*.116,aspect,h)
-    cushion(x,base,width*.84,height*.31,aspect,h)
-    footShadow(x,base-.076*height,scale*.74/aspect,scale*.092,aspect,h)
+    curtain(x+.014*w,base-.45*heightLimit,w,heightLimit,aspect,h)
+    baseShadow(x,base+.076*heightLimit,w*.8,heightLimit*.116,aspect,h)
+    cushion(x,base,w*.84,heightLimit*.31,aspect,h)
+    footShadow(x,base-.076*heightLimit,scale*.74/aspect,scale*.092,aspect,h)
     player.scale.setScalar(h*scale)
-    player.position.set((x-.5)*h*aspect,(.5-base+.088*height)*h,0)
-    displays.forEach((d,i)=>{
-      d.visible=!portrait
-      d.position.set(.08*aspect,i?.061:.182,0)
-      d.scale.setScalar(Math.min(1,aspect*.93))
-    })
+    player.position.set((x-.5)*h*aspect,(.5-base+.088*heightLimit)*h,0)
   }}
 }

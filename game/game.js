@@ -1,22 +1,32 @@
-import {createStudio} from './studio.js?v=3'
-import {hairBow} from './bows.js'
-import {cameraMovement,travelHeading,facingAngle,angleDelta} from './movement.mjs?v=3'
-import {createJumpFace} from './jump-face.js'
+import {createStudio} from './studio.js?v=27'
+import {accessories} from './outfit.js'
+import {cameraMovement,facingAngle,angleDelta} from './movement.mjs?v=4'
+import {createDuckExpression} from './jump-face.js?v=28-face1'
 import {parkHeight,footContact} from './terrain.js?v=2'
-import {createRiver,center} from './river.js?v=9'
-import {createFishingRig} from './fishing.js?v=1'
-import {save,persist,glasses,placeCoins} from './world.js'
+import {createRiver,center} from './river.js?v=27'
+import {createBook} from './outing-book.js'
+import {taskFor,taskPage} from './outing.mjs'
+import {festival} from './festival.js'
+import {createFishingRig} from './fishing.js?v=2'
+import {save,persist,placeCoins} from './world.js'
 import * as T from 'three'
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js'
-import {createControls} from './controls.mjs?v=10'
+import {createControls,bindViewDrag,dragAngles,wheelPixels,mountTurnSpeed} from './controls.mjs?v=27'
 import {createPuffs} from './puffs.js?v=8'
+
+import {landscape,horizon,seeThrough} from './wild-land.js?v=1'
+import {hillside,makeWalks} from './wild-trails.mjs?v=1'
+import {makeSwing} from './wild-swing.js?v=28-face1'
+import {scenery} from './wild-springs.js?v=27'
+import {makeMap} from './wild-map.js?v=27'
+import {garden} from './wild-garden.js?v=27'
 
 const canvas = document.querySelector('canvas')
 const status = document.querySelector('#status')
 const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true})
 const scene = new T.Scene()
-const camera = new T.PerspectiveCamera(49,1,.04,120)
-scene.fog = new T.Fog(0xc9ecf7,12,49)
+const camera = new T.PerspectiveCamera(49,1,.04,215)
+scene.fog = new T.Fog(0xc8e9db,10,84)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
 function resize(){
@@ -35,9 +45,24 @@ sun.shadow.normalBias = .012
 scene.add(sun,sun.target,new T.HemisphereLight(0xfffaff,0xffe4ae,1.75))
 
 const loader = new GLTFLoader()
-const models = await Promise.all(['duck','park','wide','daisy','purple','spin'].map(name =>
-  loader.loadAsync('./assets/'+name+'.glb')
-)).catch(error => {
+// A second game window can briefly fill the local server's request queue.
+async function loadAsset(source,url){
+  for(let attempt=0;;attempt++){
+    try{return await source.loadAsync(url)}
+    catch(error){
+      if(attempt>=2)throw error
+      await new Promise(resolve=>setTimeout(resolve,180*(attempt+1)))
+    }
+  }
+}
+const [lawn,...models] = await Promise.all([
+  loadAsset(new T.TextureLoader(),'assets/lawn.png'),
+  ...['duck','park','wide','daisy','purple','spin'].map(name=>{
+    const version=name==='duck'||name==='spin'?'?v=24.2':''
+    return loadAsset(loader,'./assets/'+name+'.glb'+version)
+  })
+]).catch(error => {
+  document.documentElement.classList.remove('arriving')
   status.textContent = '模型加载失败，请刷新页面'
   throw error
 })
@@ -59,20 +84,43 @@ const player = new T.Group()
 player.add(duck.scene)
 scene.add(player,park.scene)
 persist()
-glasses(duck.scene)
-hairBow(duck.scene)
-const updateJumpFace = createJumpFace(duck.scene)
-glasses(spin.scene)
-hairBow(spin.scene)
+const dressed=[accessories(duck.scene),accessories(spin.scene)]
+const face = createDuckExpression(duck.scene)
+const starClips=dressed.map(look=>look.star)
 const coins = new T.Group()
 scene.add(coins)
 const collect = placeCoins(coins,player)
-const river = createRiver(scene,player)
-const ground=parkHeight(park.scene)
+const river = createRiver(scene,player,fish=>{
+  face.celebrate()
+  book.earn('fish',fish)
+},()=>book.earn('boat'))
+const parkFloor=parkHeight(park.scene)
+const ground=(x,z)=>Math.abs(x)<8&&Math.abs(z)<8?parkFloor(x,z):hillside(x,z)
+const walks=makeWalks(center)
+const nature=new T.Group()
+scene.add(nature)
+const viewDepth={value:5.4}
+const land=landscape(scene,park.scene,lawn,viewDepth)
+const skyline=horizon(scene)
+const plants=garden(nature,walks,land.shade)
+walks.block(3.46,-3.75,.84)
+for(const x of [4.4,5.25,6.1])walks.block(x,-3.1,.72)
+const animateWild=scenery(nature,walks)
+const materials=new Set()
+nature.traverse(obj=>{
+  const mat=obj.material
+  if(!obj.userData.lowCover&&(mat?.isMeshLambertMaterial||mat?.isMeshStandardMaterial))materials.add(mat)
+})
+for(const mat of materials)seeThrough(mat,viewDepth)
 const surfaceY=(x,z)=>Math.max(ground(x,z),river.bridgeHeight(x,z))
 const stand=footContact(duck.scene,surfaceY)
 const spinStand=footContact(spin.scene,surfaceY)
 const mixer = new T.AnimationMixer(duck.scene)
+const swing=makeSwing(scene,player,walks,ground,mixer,streak=>{
+  face.celebrate(streak)
+  book.earn('swing',{streak})
+})
+const hike=makeMap(walks,player,river,swing)
 const fishingRig = createFishingRig(scene,player,mixer,center)
 const actions = {}
 for(const clip of duck.animations){
@@ -147,54 +195,15 @@ function advanceLeap(){
   }
 }
 
-const lawn = new T.TextureLoader().load('assets/lawn.png')
-lawn.colorSpace = T.SRGBColorSpace
-lawn.wrapS = lawn.wrapT = T.MirroredRepeatWrapping
-lawn.anisotropy = 8
-const grass = new T.MeshStandardMaterial()
-// Project a continuous grass texture across both the scanned park and the surrounding tiles.
-function coverGround(material,parkModel){
-  material.onBeforeCompile = shader=>{
-    shader.uniforms.lawn = {value:lawn}
-    shader.vertexShader = 'varying vec3 terrainPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nterrainPos=(modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader = 'varying vec3 terrainPos; uniform sampler2D lawn;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      vec2 p=terrainPos.xz;
-      vec3 turf=texture2D(lawn,p/4.6).rgb;
-      turf=mix(turf,texture2D(lawn,p.yx/11.).rgb,.34)*vec3(1.42,1.04,.96);
-      float mask=${parkModel?'(1.-smoothstep(.085,.21,terrainPos.y))*smoothstep(.01,.09,diffuseColor.g-diffuseColor.b)':'1.'};
-      diffuseColor.rgb=mix(diffuseColor.rgb,turf,mask);
-    `)
-  }
-  material.customProgramCacheKey=()=>parkModel?'park-lawn':'outer-lawn'
-}
-coverGround(grass,false)
-park.scene.traverse(o=>{if(o.isMesh)coverGround(o.material,true)})
-const tile = new T.PlaneGeometry(16,16)
-const rim = new T.Shape()
-rim.moveTo(-8,-8).lineTo(-8,8).lineTo(8,8).lineTo(8,-8).closePath()
-const opening = new T.Path()
-opening.moveTo(-7.45,-7.45).lineTo(7.45,-7.45).lineTo(7.45,7.45).lineTo(-7.45,7.45).closePath()
-rim.holes.push(opening)
-const border = new T.ShapeGeometry(rim)
-const uv = border.attributes.uv
-for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/16+.5,uv.getY(i)/16+.5)
-function addGrass(parent,geometry){
-  const patch = new T.Mesh(geometry,grass)
-  patch.rotation.x = -Math.PI/2
-  patch.position.y = -.045
-  patch.receiveShadow = true
-  parent.add(patch)
-}
-addGrass(scene,border)
 
 function plant(parent,type,x,z,size,angle){
-  if(Math.abs(z+parent.position.z-center(x+parent.position.x))<2.55)return
+  const wx=x+parent.position.x,wz=z+parent.position.z
+  if(Math.abs(wz-center(wx))<2.55)return
   const flower = flowers[type].scene.clone()
   flower.scale.setScalar(size)
   flower.rotation.y = angle
   if(parent===scene && type===0) flower.rotateOnWorldAxis(new T.Vector3(1,0,0),.28)
-  flower.position.set(x,parent===scene ? .008 : -.06,z)
+  flower.position.set(x,parent===scene ? .008 : hillside(wx,wz)-.015,z)
   parent.add(flower)
 }
 // Low daisies spill outwards. The taller lavender stays behind each clump.
@@ -231,20 +240,20 @@ function updateField(){
   lastX=cx
   lastZ=cz
   const keep = new Set()
-  for(let x=cx-4;x<=cx+4;x++) for(let z=cz-4;z<=cz+4;z++){
+  for(let x=cx-5;x<=cx+5;x++) for(let z=cz-5;z<=cz+5;z++){
     if(x===0 && z===0) continue
     const id = x+','+z
     keep.add(id)
-    if(cells.has(id)) continue
+    if(cells.has(id))continue
     const cell = new T.Group()
     cell.position.set(x*16,0,z*16)
-    addGrass(cell,tile)
+    cell.add(land.tile(x*16,z*16))
     let seed = Math.imul(x,15485863)^Math.imul(z,32452843)
     function random(){
       seed = (Math.imul(seed,1664525)+1013904223)>>>0
       return seed/4294967296
     }
-    const clumps = 2+Math.floor(random()*5)
+    const clumps = Math.abs(x)<=2 && z>=-3 && z<=1 ? 0 : 2
     for(let i=0;i<clumps;i++){
       const px=random()*14-7, pz=random()*14-7
       if(random()<.7) plant(cell,0,px,pz,.6+random()*.8,random()*6)
@@ -254,8 +263,14 @@ function updateField(){
     scene.add(cell)
   }
   for(const [id,cell] of cells) if(!keep.has(id)){
+    cell.children[0].geometry.dispose()
     scene.remove(cell)
     cells.delete(id)
+  }
+  // Keep high-poly wildflowers local. The terrain and low hills still run to the horizon.
+  for(const cell of cells.values()){
+    const near=cell.position.distanceToSquared(player.position)<52**2
+    for(let i=1;i<cell.children.length;i++)cell.children[i].visible=near
   }
 }
 
@@ -264,15 +279,15 @@ const tornado = spinMixer.clipAction(spin.animations[0])
 tornado.setLoop(T.LoopOnce,1)
 tornado.clampWhenFinished = true
 player.add(spin.scene)
-let controls, show, pointer, stroke, lastStroke
-let orbitEnabled = true, cameraZoom = 1
-const orbitSwitch = document.querySelector('#orbit')
+let controls, show, viewDrag, stroke, lastStroke
+let cameraZoom = 1, freeTrail = false
 const help = document.querySelector('#help')
 const guide = document.querySelector('#guide')
+mountTurnSpeed(guide.querySelector('.turn-speed'))
 function displayGuide(open){
   guide.hidden = !open
   help.setAttribute('aria-expanded',String(open))
-  resetGesture()
+  viewDrag?.cancel()
 }
 help.onclick = event=>{
   displayGuide(guide.hidden)
@@ -281,28 +296,21 @@ help.onclick = event=>{
 document.addEventListener('click',event=>{
   if(!guide.hidden && !event.target.closest('aside')) displayGuide(false)
 })
-function displayOrbit(){
-  orbitSwitch.disabled = Boolean(show)
-  orbitSwitch.checked = orbitEnabled && !show
-}
-orbitSwitch.onchange = ()=>{
-  orbitEnabled = orbitSwitch.checked
-  resetGesture()
-  orbitSwitch.blur()
-}
 const frontButton = document.querySelector('#front')
-let frontHeading = null, heldHeading = null
-let drag = null, dragged = false
-function setFrontView(bearing){
-  frontHeading = bearing
-  frontButton.setAttribute('aria-label',bearing === null ? '看小牙正面' : '回到背后')
-  frontButton.querySelector('.view-name').textContent=bearing === null ? '正面' : '背面'
+let frontView = false
+function setFrontView(on){
+  frontView = on
+  frontButton.setAttribute('aria-label',on ? '回到背后' : '看小牙正面')
+  frontButton.title=frontButton.getAttribute('aria-label')+' (R)'
 }
-function front(toFront=frontHeading===null){
+function front(toFront=!frontView){
+  hike.cancel()
   if(show) return
-  const facing = heldHeading === null ? player.rotation.y : facingAngle(direction)
-  const forward = facing - Math.PI/2
-  setFrontView(toFront ? forward : null)
+  viewDrag?.cancel()
+  // Frame the current pose once. Following the duck's rotation here would
+  // feed its new walking direction back into the camera every frame.
+  const forward = player.rotation.y - Math.PI/2
+  setFrontView(toFront)
   const portrait = toFront && river.boating
   controls.front(toFront ? forward+Math.PI : forward,portrait ? .36 : toFront ? .4 : .3,portrait ? .74 : 1)
   resetGesture()
@@ -310,12 +318,10 @@ function front(toFront=frontHeading===null){
 }
 frontButton.disabled=false
 frontButton.onclick = e=>{front();e.currentTarget.blur()}
-canvas.onclick = ()=>{
-  if(show || !guide.hidden || dragged || studio.active) return
-  orbitEnabled = !orbitEnabled
-  resetGesture()
-  displayOrbit()
-}
+const recenter=document.querySelector('#recenter')
+recenter.disabled=false
+recenter.onclick=e=>{front(false);e.currentTarget.blur()}
+let slope=0,fishingTilt=0
 let charge = 0, lastCharge = 0, cameraYaw = 0, cameraPitch = .3
 const meter = document.querySelector('#dizzy')
 const percent = meter.querySelector('b')
@@ -325,7 +331,7 @@ function highlight(code,down){
   document.getElementById(keyIds[code] || code)?.classList.toggle('down',down)
 }
 function resetGesture(){
-  pointer = stroke = lastStroke = null
+  stroke = lastStroke = null
 }
 function setCharge(value){
   charge = Math.max(0,Math.min(1,value))
@@ -357,7 +363,6 @@ function shake(x,y,time){
     setCharge(charge+.21)
     if(charge===1){
       show = {time:0,started:false}
-      displayOrbit()
       release()
       return
     }
@@ -365,12 +370,16 @@ function shake(x,y,time){
   lastStroke = unit
 }
 function home(){
+  hike.cancel()
+  slope=fishingTilt=0
+  swing.reset()
+  face.reset()
   river.dock()
-  controls = createControls({sensitivity:.005})
+  controls = createControls()
   player.position.set(.9,0,2.2)
   cameraYaw = 0
   player.rotation.y = Math.PI/2
-  setFrontView(null)
+  setFrontView(false)
   mixer.stopAllAction()
   tornado.stop()
   spin.scene.visible = false
@@ -382,7 +391,6 @@ function home(){
   release()
   setCharge(0)
   cameraZoom = 1
-  displayOrbit()
   cameraPitch = .3
   updateField()
 }
@@ -397,17 +405,58 @@ if(new URLSearchParams(location.search).get('start')==='boat'){
   cameraPitch = input.pitch
 }
 document.querySelector('#home').onclick = event=>{home();event.currentTarget.blur()}
+function useSwing(){
+  if(studio.active||show||airborne||river.boating||river.fishing||!swing.toggle())return false
+  face.reset()
+  release()
+  hike.cancel()
+  setFrontView(false)
+  controls.front(swing.active?.16:0,.3,swing.active?1.19:1)
+  setCharge(0)
+  return true
+}
+for(const btn of swing.panel.querySelectorAll('button')){
+  btn.onclick=()=>{if(btn.matches('.action'))swing.kick();else useSwing();btn.blur()}
+}
+function toggleMap(){
+  if(studio.active||airborne||show)return
+  displayGuide(false)
+  release()
+  setCharge(0)
+  setFrontView(false)
+  freeTrail=false
+  controls.aim(cameraYaw,cameraPitch)
+  hike.toggle()
+}
+document.querySelector('#hike').onclick=e=>{toggleMap();e.currentTarget.blur()}
 addEventListener('keydown',e=>{
+  if(e.code==='Escape')viewDrag.cancel()
+  if(e.target.matches('input') && e.code!=='Escape')return
+  if(fair.key(e))return
+  if(e.code==='KeyJ'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){book.toggle();return}
+  if(book.open)return
+  if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){toggleMap();return}
+  if(hike.open)return
   if(studio.key(e))return
-  if(e.code==='Escape' && !guide.hidden) displayGuide(false)
-  if(e.code==='Space' && (e.target===orbitSwitch || e.target.closest?.('button'))) return
+  if(e.code==='KeyX' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !studio.active){front(false);return}
+  if(['Escape','KeyE','KeyF','Space','KeyR'].includes(e.code))hike.cancel()
+  if(e.code==='Escape' && !guide.hidden){displayGuide(false);return}
+  if(e.code==='Escape'&&river.fishing){river.cancelFishing();release();return}
+  if(e.code==='KeyE'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&guide.hidden&&fair.begin())return
+  if((e.code==='KeyE'||(e.code==='Escape'&&swing.active))&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&guide.hidden&&useSwing())return
+  if(swing.active){
+    if(e.code==='Space'){e.preventDefault();if(!e.repeat)swing.kick()}
+    if(e.code==='KeyR'&&!e.repeat)front()
+    return
+  }
+  if(e.code==='Space' && e.target.closest?.('button')) return
   if(e.metaKey || e.ctrlKey || e.altKey) return
   if(e.code==='Space'||e.code.startsWith('Arrow')) e.preventDefault()
   if(e.code==="KeyR" && !e.repeat) front()
-  if(!e.repeat && !show){
+  if(!show && (!e.repeat || /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code))){
     if(!airborne && guide.hidden && (e.code==='KeyE'||e.code==='KeyF')){
-      river.interact(e.code)
       release()
+      river.interact(e.code)
       return
     }
     controls.press(e.code,e.timeStamp)
@@ -415,88 +464,148 @@ addEventListener('keydown',e=>{
   }
 })
 addEventListener('keyup',e=>{
+  if(e.code==='KeyF')river.releaseLine()
   controls.release(e.code,e.timeStamp)
   highlight(e.code,false)
 })
 function release(){
-  heldHeading = null
+  river.releaseLine()
+  viewDrag?.cancel()
   if(airborne && !jumpMode) jumpMode = 'single'
   controls.reset()
   resetGesture()
   document.querySelectorAll('kbd.down').forEach(key=>key.classList.remove('down'))
 }
-addEventListener('blur',release)
-let shootBearing=null
+const fingers=new Map()
+const separation=()=>{
+  const [a,b]=fingers.values()
+  return Math.max(2,Math.hypot(a.x-b.x,a.y-b.y))
+}
+function loseFocus(){
+  fingers.clear()
+  hike.cancel()
+  release()
+}
+addEventListener('blur',loseFocus)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
 function unlockView(){
-  controls.aim(cameraYaw)
-  setFrontView(null)
+  controls.aim(cameraYaw,cameraPitch)
+  setFrontView(false)
 }
 const studio=createStudio(canvas,{
   enter(on){
+    hike.cancel()
     displayGuide(false)
     setCharge(0)
-    drag=null
+    fingers.clear()
+    if(!on)controls.look(0,0)
     river.poseMode(on)
     coins.visible=!on
-    shootBearing=on ? heldHeading ?? frontHeading ?? (player.rotation.y-Math.PI/2) : null
-    if(on && river.boating && frontHeading===null)front(true)
+    if(on && river.boating && !frontView)front(true)
   },
   face:()=>front(true),
   release,
   unlock(){
-    const facing=frontHeading
+    const facing=frontView
     unlockView()
     return ()=>setFrontView(facing)
   },
-  rotate:radians=>controls.look(-radians/.005,0),
+  rotate:radians=>controls.orbit(-radians,0,true),
   canFish:()=>river.canFish()&&!airborne&&!show,
   fishing:()=>river.fishing,
   fish(){if(!airborne && !show){river.interact('KeyF');release()}}
 })
-canvas.onpointerdown=e=>{
-  dragged=false
-  if(!e.isPrimary || e.button!==0 || show || !guide.hidden)return
-  if(studio.active || frontHeading!==null){
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY}
-    canvas.setPointerCapture(e.pointerId)
-  }
+function prepareTrip(){
+  displayGuide(false)
+  release()
+  freeTrail=false
+  setCharge(0)
+  setFrontView(false)
+  controls.aim(cameraYaw)
 }
-canvas.onlostpointercapture=()=>{drag=null;resetGesture()}
-canvas.onpointerup=()=>{drag=null;resetGesture()}
-canvas.onpointercancel=()=>{drag=null;resetGesture()}
-canvas.onpointerleave = resetGesture
-canvas.onpointermove = e=>{
-  if(show || !guide.hidden || !e.isPrimary)return
-  const x=e.clientX, y=e.clientY
-  // Keep the portrait still while the pointer travels to a button.
-  if(drag && e.pointerId===drag.id){
-    if(!dragged){
-      if(Math.hypot(x-drag.x,y-drag.y)<3)return
-      dragged=true
+function goTrip(task,index){
+  if(index===0){
+    location.href='index.html?return&v=27&trip='+task.id
+    return true
+  }
+  prepareTrip()
+  if(task.id==='boat')river.dock()
+  return hike.travel(task.place)
+}
+const equip=on=>starClips.forEach(clip=>clip.visible=on)
+const book=createBook({
+  area:'wild',go:goTrip,equip,
+  prepare(){
+    if(studio.active||hike.open||airborne||show||fair.active)return false
+    prepareTrip()
+  },
+  obstacle:()=>river.fishing?'收起鱼竿就能出发':river.boating?'先把船停靠在岸边':swing.active?'先从秋千上下来':''
+})
+equip(book.data.star)
+addEventListener('outfit-change',()=>dressed.forEach(look=>look.apply(book.data)))
+const fair=festival(scene,player,book,()=>{
+  prepareTrip()
+  hike.cancel()
+  coins.visible=false
+},()=>{
+  coins.visible=true
+  release()
+  controls.front(cameraYaw,.3,1)
+})
+const onward=taskFor(new URLSearchParams(location.search).get('trip'))
+if(onward&&taskPage(onward.id)>0){
+  history.replaceState(null,'','meadow.html?v=27')
+  goTrip(onward,taskPage(onward.id))
+}
+// Leave the common drag handler in charge of one-finger orbit. Two fingers
+// suspend it during a pinch, so the portrait doesn't rotate while zooming.
+canvas.addEventListener('pointerdown',e=>{
+  if(fair.active){fair.pointer(e,camera);return}
+  if(!studio.active||e.pointerType!=='touch'||fingers.size===2)return
+  if(fingers.size===1){
+    viewDrag.cancel()
+    studio.stopOrbit()
+  }
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  for(const id of fingers.keys())canvas.setPointerCapture(id)
+})
+canvas.addEventListener('pointermove',e=>{
+  if(!studio.active||!fingers.has(e.pointerId))return
+  const previous=fingers.size===2?separation():0
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(previous)controls.scale(previous/separation())
+})
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(event,e=>{if(!canvas.hasPointerCapture(e.pointerId))fingers.delete(e.pointerId)
+    else if(event!=='lostpointercapture')fingers.delete(e.pointerId)})
+}
+viewDrag=bindViewDrag(canvas,{
+  enabled:()=>!fair.active && !book.open && fingers.size<2 && !show && guide.hidden && !hike.open,
+  turn({dx,dy,first},e,button){
+    if(first){
       studio.stopOrbit()
       unlockView()
+      freeTrail=hike.walking
     }
-    controls.look((drag.x-x)*Math.PI*2/(innerWidth*.005),(y-drag.y)*1.3/(innerHeight*.005))
-    drag.x=x
-    drag.y=y
-    return
-  }
-  if(studio.active || frontHeading!==null || !orbitEnabled)return
-  if(pointer){
-    const dx = (x-pointer.x)*Math.PI*2/innerWidth
-    const dy = (y-pointer.y)*1.3/innerHeight
-    controls.look(-dx/.005,dy/.005)
-  }
-  pointer = {x,y}
-  if(!airborne && !river.boating && !river.fishing) shake(x,y,e.timeStamp)
-}
+    const delta=dragAngles(dx,dy,innerWidth,innerHeight)
+    // Manual input has no queued rotation. R and the trail camera still ease.
+    const pose=controls.orbit(delta.yaw,delta.pitch*(studio.active?1.62:1),studio.active)
+    cameraYaw=pose.yaw
+    cameraPitch=pose.pitch
+    if(button===0 && !studio.active && !airborne && !river.boating && !river.fishing && !swing.active && !hike.walking){
+      shake(e.clientX,e.clientY,e.timeStamp)
+    }
+  },
+  end:resetGesture
+})
 canvas.onwheel = e=>{
   e.preventDefault()
-  if(!show) controls.scale(Math.exp(e.deltaY*(e.ctrlKey?.01:.001)))
+  if(!fair.active && !book.open && !show && guide.hidden && !hike.open)controls.scale(Math.exp(wheelPixels(e,innerHeight)*(e.ctrlKey?.01:.001)))
 }
 const clock = new T.Clock()
 const direction = new T.Vector3()
 const focus = new T.Vector3()
+const swingPortrait = new T.Vector3()
 const sunOffset = new T.Vector3(7,10,5)
 const ease = T.MathUtils.smootherstep
 function perform(dt){
@@ -518,57 +627,125 @@ function perform(dt){
   if(!weight){
     tornado.stop()
     show = null
-    displayOrbit()
   }
   return weight
 }
-status.remove()
 renderer.setAnimationLoop(()=>{
   const dt = Math.min(clock.getDelta(),.08)
+  if(book.open){
+    renderer.render(scene,camera)
+    return
+  }
+  if(fair.active){
+    const moving=fair.tick(dt)
+    play(moving?actions.FastWalk:actions.idle)
+    mixer.update(dt)
+    face.update(dt)
+    stand(player,0)
+    fair.pose(camera,focus)
+    viewDepth.value=camera.position.distanceTo(focus)
+    skyline(camera.position)
+    plants(player.position,true)
+    animateWild(clock.elapsedTime,player.position,true)
+    sun.target.position.copy(player.position)
+    sun.position.copy(player.position).add(sunOffset)
+    renderer.render(scene,camera)
+    return
+  }
   if(charge && performance.now()-lastCharge>450) setCharge(charge-dt*(show?3:.45))
   studio.advance()
   const input = controls.sample()
+  if(!studio.active&&!show&&guide.hidden)river.paddleInput(input)
+  const step=hike.update(input,dt)
+  if(step && !freeTrail){
+    controls.front(step.yaw,.3,1.02)
+    input.yaw=step.yaw
+    input.pitch=.3
+    input.zoom=1.02
+  }
+  if(step)input.gait='FastWalk'
   cameraZoom = T.MathUtils.damp(cameraZoom,input.zoom,12,dt)
-  const targetYaw = frontHeading === null ? input.yaw :
-    cameraYaw+angleDelta(cameraYaw,player.rotation.y+Math.PI/2)
-  cameraYaw = T.MathUtils.damp(cameraYaw,targetYaw,14,dt)
+  cameraYaw = T.MathUtils.damp(cameraYaw,cameraYaw+angleDelta(cameraYaw,input.yaw),step?4:14,dt)
   cameraPitch = T.MathUtils.damp(cameraPitch,input.pitch,14,dt)
-  heldHeading = show || river.fishing ? null : travelHeading(input,heldHeading,shootBearing ?? frontHeading)
+  const walking = !show && !river.fishing && !swing.active && !!(input.x || input.z)
   direction.set(0,0,0)
-  if(heldHeading !== null){
-    const move = cameraMovement(input,heldHeading)
+  if(step){
+    direction.set(step.x,0,step.z)
+    player.position.add(direction)
+    direction.normalize()
+    player.rotation.y+=angleDelta(player.rotation.y,facingAngle(direction))*(1-Math.exp(-10*dt))
+    updateField()
+  }else if(walking){
+    const move = cameraMovement(input,cameraYaw)
     direction.set(move.x,0,move.z)
     player.position.addScaledVector(direction,dt*(input.gait==='FastWalk'?4.6:2.3))
     const angle = angleDelta(player.rotation.y,facingAngle(move))
     player.rotation.y += angle*(1-Math.exp(-16*dt))
     updateField()
   }
-  if(!show && !river.boating && !river.fishing) updateJump(input)
-  puffs.update(dt,heldHeading !== null && !airborne && !river.boating && input.gait==='FastWalk',player.position,direction)
-  if(!airborne) play(river.fishing ? fishingRig.hold(river.boating) : river.boating ? null : actions[input.gait])
+  if(!show && !river.boating && !river.fishing && !swing.active) updateJump(input)
+  puffs.update(dt,(step || walking) && !airborne && !river.boating && input.gait==='FastWalk',player.position,direction)
+  if(!airborne) play(swing.active ? swing.sit : river.fishing ? fishingRig.hold(river.boating,river.motion.pond) : river.boating ? null : actions[input.gait])
   mixer.update(dt)
-  updateJumpFace(jumpMode,current?.time ?? 0,current===actions.DoubleJump)
   advanceLeap()
-  river.update(clock.elapsedTime,show || airborne || !guide.hidden,input)
+  if(!river.boating&&!swing.active)walks.slide(player.position)
+  const blocked=show||airborne||!guide.hidden||hike.open||hike.walking
+  river.update(clock.elapsedTime,blocked,input,dt)
+  swing.update(dt,blocked||studio.active)
+  face.update(dt,{swing,mode:jumpMode,clip:current?.time,second:current===actions.DoubleJump,
+    bite:river.bite,photo:studio.active})
+  fair.nearby(blocked||studio.active||swing.active||river.fishing||river.boating)
   const weight = show ? perform(dt) : 0
-  if(!river.boating){
+  if(!river.boating&&!swing.active){
     if(spin.scene.visible)spinStand(player,0)
     else stand(player,airborne ? root.position.y : 0)
   }
-  fishingRig.update(clock.elapsedTime,river.fishing,river.bite)
+  fishingRig.update(clock.elapsedTime,river.fishing,river.bite,river.motion)
   if(!studio.active)collect(clock.elapsedTime)
   const yaw = cameraYaw + weight*angleDelta(cameraYaw,player.rotation.y+Math.PI/2)
   const distance = T.MathUtils.lerp(5.4*cameraZoom,5.4,weight)
-  const pitch = T.MathUtils.lerp(T.MathUtils.clamp(cameraPitch-.12,.04,1.15),.18,weight)
+  const {x,z}=player.position
+  const dx=Math.sin(yaw),dz=Math.cos(yaw)
+  const grade=(hillside(x+dx*3,z+dz*3)-hillside(x-dx*3,z-dz*3))/6
+  fishingTilt=T.MathUtils.damp(fishingTilt,river.fishing&&!river.boating&&!studio.active?.16:0,6,dt)
+  slope=T.MathUtils.damp(slope,Math.atan(grade),7,dt)
+  const pitch=studio.active?T.MathUtils.clamp(cameraPitch-.164,-.344,Math.PI/2-.003):
+    T.MathUtils.clamp(T.MathUtils.lerp(cameraPitch-.164+fishingTilt,.136,weight)+slope*.79,-.32,1.25)
   focus.copy(player.position)
-  focus.y = river.boating ? .73 : 1.04
+  focus.y=river.boating ? .73 : 1.04+Math.max(0,hillside(x,z))
+  if(studio.active)focus.y=player.position.y+.64
+  if(swing.active){
+    focus.copy(swing.pivot)
+    focus.y+=1.48+.17*(player.position.y-swing.pivot.y)
+    // Keep the fixed wide shot. At close range follow the seated duck so
+    // its smile stays clear of the controls throughout the arc.
+    if(cameraZoom<1){
+      player.localToWorld(swingPortrait.set(0,.51,0))
+      focus.lerp(swingPortrait,1-T.MathUtils.smoothstep(cameraZoom,.4,1))
+    }
+  }
   camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,yaw).add(focus)
+  // Clear intervening ridges, even when looking back uphill at maximum zoom.
+  for(let i=1;i<=12;i++){
+    const t=i/12
+    const u=T.MathUtils.lerp(x,camera.position.x,t),v=T.MathUtils.lerp(z,camera.position.z,t)
+    const floor=studio.active?Math.max(hillside(u,v),river.bridgeHeight(u,v),ground(u,v))+.115:hillside(u,v)+.32
+    camera.position.y=Math.max(camera.position.y,focus.y+(floor-focus.y)/t)
+  }
   camera.lookAt(focus)
+  viewDepth.value=swing.active?0:camera.position.distanceTo(focus)
+  skyline(camera.position)
+  plants(player.position)
+  animateWild(clock.elapsedTime,player.position)
   river.clearView(camera.position,focus,dt)
   const skyHeight = Math.max(.22,.56-Math.tan(pitch)/.91)
   document.body.style.backgroundSize = '100% '+skyHeight*100+'vh'
   sun.target.position.copy(player.position)
   sun.position.copy(player.position).add(sunOffset)
   renderer.render(scene,camera)
+  if(status.isConnected){
+    status.remove()
+    document.documentElement.classList.add('ready')
+  }
   studio.afterRender(skyHeight)
 })

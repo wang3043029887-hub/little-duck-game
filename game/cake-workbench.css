@@ -1,0 +1,127 @@
+/* Three illustrated tools. The centre of the worktop always accepts pointer input. */
+#workroom[data-step=cake] .room-title{gap:2px;padding:4px;top:14px}
+#workroom .cake-tab,#workroom .top-view{
+  display:flex;align-items:center;justify-content:center;color:var(--ink);border:0;padding:.48em .82em;gap:.28em;
+  background:transparent;box-shadow:none;border-radius:99px;min-height:39px
+}
+#workroom .cake-tab[aria-pressed=true],#workroom button[data-action=erase][aria-pressed=true],
+#workroom .top-view[aria-pressed=true]{background:#ffcf64;box-shadow:inset 0 0 0 2px #f2a942}
+#workroom .cake-tab:hover{background:#ffebaa}
+#workroom .cake-tab svg{width:1.96em;height:1.96em}
+#workroom .top-view{position:fixed;right:18px;top:78px;z-index:1;background:#fff2d8;width:44px;height:44px;padding:6px;box-shadow:0 3px #a9643b}
+#workroom .top-view svg{width:28px;height:28px}
+#workroom[data-step=cake] .work-actions{gap:clamp(5px,.8vw,11px)}
+#workroom[data-step=cake] .work-actions button:not(.room-cta){
+  min-width:43px;min-height:43px;padding:7px;border-radius:50%
+}
+#workroom[data-step=cake] .work-actions button[data-action=ring]{border-radius:30px;padding-inline:13px}
+#workroom[data-step=cake] .work-actions button:not(.room-cta) svg{width:24px;height:24px}
+#workroom[data-step=cake] .ingredients .layer-pick,
+#workroom[data-step=cake] .ingredients .palette,
+#workroom[data-step=cake] .ingredients .nozzle{width:clamp(48px,5.45vw,68px);padding:5px 7px;min-width:0;min-height:0;aspect-ratio:1}
+#workroom[data-step=cake] .ingredients:has(.palette){
+  display:flex;align-items:center;justify-content:center;gap:clamp(4px,.85vw,12px);width:100%
+}
+#workroom[data-step=cake] .layer-pick small{
+  position:absolute;top:2px;left:3px;font-size:12px;color:#794321;background:#fff8d6;border-radius:50%;
+  width:18px;text-align:center;line-height:18px;box-shadow:0 1px #b56e35
+}
+#workroom[data-step=cake] .ingredient.layer-pick svg{width:88%;height:88%}
+#workroom[data-step=cake] .ingredient.nozzle{flex-direction:column;gap:2px}
+#workroom[data-step=cake] .ingredient.nozzle svg{height:65%;width:70%}
+#workroom .nozzle small{font-size:clamp(10px,.85vw,12px);line-height:1}
+#workroom .icing-spot{
+  display:grid;place-items:center;position:relative;width:94%;height:94%;border-radius:50%;
+  background:radial-gradient(circle at 37% 25%,#fff5,transparent 45%),var(--tint);
+  box-shadow:0 0 0 1px #93522540,inset 0 -5px 5px #83310d27
+}
+#workroom[data-step=cake] .ingredient.palette svg{width:68%;height:68%;filter:drop-shadow(0 1px #fff4c5)}
+#workroom[data-step=cake] .ingredient.palette{border-radius:50%;padding:4px}
+#workroom[data-step=cake] .layer-pick[aria-pressed=true],#workroom[data-step=cake] .palette[aria-pressed=true]{box-shadow:inset 0 0 0 2px #b67132,0 3px #925930}
+@media(max-width:680px){
+  #workroom .cake-tab{padding:5px 7px}
+  #workroom .cake-tab span{display:none}
+  #workroom .cake-tab svg{width:27px;height:27px}
+  #workroom .top-view{right:13px;top:70px}
+  #workroom[data-step=cake] .ingredients:has(.palette) .ingredient{
+    width:min(11.4vw,53px);min-width:0;padding:3px;border-radius:14px
+  }
+  #workroom[data-step=cake] .ingredients:has(.palette) .palette{border-radius:50%}
+  #workroom[data-step=cake] .ingredients:has(.palette){flex-wrap:nowrap;gap:min(.95vw,6px);width:96vw;max-width:100%}
+  #workroom[data-step=cake] .ingredients:has(.palette) i{margin:0;max-width:1px}
+  #workroom[data-step=cake] .ingredients:has(.palette) .ingredient{width:min(11.25vw,53px);flex-shrink:1}
+  #workroom[data-step=cake] .nozzle small{display:none}
+  #workroom[data-step=cake] .ingredient.nozzle svg{height:86%;width:86%}
+  #workroom[data-step=cake] .layer-pick small{font-size:10px;line-height:14px;width:14px;top:0;left:0}
+  #workroom[data-step=cake] .room-cta{min-width:0;padding:.72em .89em}
+}
+@media(max-width:360px){
+ #workroom .cake-tab{min-width:34px;padding:4px}
+ #workroom[data-step=cake] .work-actions button:not(.room-cta){min-height:37px;min-width:37px;padding:6px}
+ #workroom[data-step=cake] .work-actions button[data-action=ring]{padding-inline:8px}
+}
+@media(max-height:520px){
+  #workroom[data-step=cake] .room-title{top:7px}
+  #workroom .top-view{top:61px}
+  #workroom .cake-tab{min-height:31px;padding:4px 9px}
+  #workroom .cake-tab svg{width:23px;height:23px}
+  #workroom[data-step=cake] .ingredients:has(.palette) .ingredient{width:min(41px,10vw);padding:3px}
+  #workroom[data-step=cake] .nozzle small{display:none}
+  #workroom[data-step=cake] .work-actions button:not(.room-cta){min-height:34px;min-width:34px;padding:4px}
+  #workroom[data-step=cake] .work-actions button:not(.room-cta) svg{width:21px;height:21px}
+}
+/* A cutaway selector mirrors the cake, with the lowest shelf at the bottom.
+   Keep each hit area outside the projected cake, even on a narrow phone. */
+#workroom .icing-bands{
+  position:fixed;right:clamp(8px,1.4vw,24px);top:46%;translate:0 -50%;
+  display:flex;flex-direction:column;align-items:stretch;gap:3px;
+  background:#fff5dded;border:2px solid #fffcdf;padding:4px;border-radius:24px;
+  box-shadow:0 3px #a66436,0 8px 12px #71401e40;pointer-events:auto
+}
+#workroom .icing-bands button{
+  min-width:0;min-height:0;box-shadow:none;background:none;border:0;
+  width:66px;height:clamp(39px,6.8vh,52px);padding:4px;gap:4px;font-size:14px;border-radius:18px
+}
+#workroom .icing-bands button svg{width:29px;height:29px}
+#workroom .icing-bands span{min-width:1em;text-align:center}
+#workroom .icing-bands .twist{color:#2b755e;background:#d8edd4}
+#workroom .icing-bands [aria-pressed=true]{background:#ffd571;box-shadow:inset 0 0 0 2px #e29a2c}
+#workroom .icing-bands button:hover:not(:disabled){transform:none;background-color:#ffe598}
+@media(max-width:700px){
+  #workroom .icing-bands{padding:3px;border-radius:20px;right:7px}
+  #workroom .icing-bands button{width:46px;gap:1px;padding:1px;font-size:12px}
+  #workroom .icing-bands button svg{width:25px;height:25px}
+}
+@media(max-height:630px){
+  #workroom .icing-bands{top:49%;gap:1px;right:7px;padding:3px}
+  #workroom .icing-bands button{height:clamp(30px,7.2vh,40px);width:48px;gap:1px;font-size:11px}
+  #workroom .icing-bands button svg{width:23px;height:23px}
+  #workroom[data-cake-mode=pipe] .top-view{left:14px;right:auto;top:68px}
+}
+@media(max-width:359px){
+  #workroom .icing-bands button{width:39px}
+  #workroom .icing-bands button svg{width:23px;height:23px}
+  #workroom .icing-bands{padding:2px;right:4px}
+}
+@media(max-height:410px){
+  #workroom[data-cake-mode=pipe] .top-view{top:58px}
+  #workroom .icing-bands{top:53%;padding:3px}
+  #workroom .icing-bands button{height:clamp(25px,8.8vh,34px)}
+  #workroom .icing-bands button svg{width:21px;height:21px}
+}
+/* In portrait, the platter needs the whole width. Move the row selector
+   above the cake and keep the camera switch in its own clear column. */
+@media(max-aspect-ratio:4/5) and (min-height:530px){
+  #workroom[data-step=cake][data-cake-mode=pipe] .top-view{
+    left:auto;right:clamp(8px,3vw,20px);top:clamp(70px,10vh,110px)
+  }
+  #workroom .icing-bands{
+    flex-direction:row;top:clamp(70px,10vh,110px);translate:-50% 0;
+    right:auto;left:calc(50% - 25px);gap:2px;width:max-content;padding:3px
+  }
+  #workroom .icing-bands button{
+    width:clamp(36px,calc((100vw - 90px)/6),60px);height:clamp(36px,5.3vh,48px);font-size:12px;
+    padding:1px;gap:1px
+  }
+  #workroom .icing-bands button svg{width:clamp(20px,6.1vw,26px);height:clamp(20px,6.1vw,26px)}
+}

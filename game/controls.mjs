@@ -73,67 +73,128 @@ export function createControls({doubleTapMs = 300, sensitivity = 0.003} = {}) {
     return state
   }
 
-  function look(dx,dy) {
-    yaw += dx * sensitivity
-    pitch = clamp(pitch - dy * sensitivity, .16, 1.27)
+  function orbit(horizontal,vertical,photo=false) {
+    yaw += horizontal
+    // In photo mode the spring arm subtracts .164 rad. Leave a small margin
+    // from vertical so lookAt keeps a stable up direction directly overhead.
+    pitch = photo?clamp(pitch+vertical,-.18,Math.PI/2+.164-.003):clamp(pitch+vertical,.16,1.27)
+    return {yaw,pitch}
+  }
+  function look(dx,dy,photo=false) {
+    return orbit(dx*sensitivity,-dy*sensitivity,photo)
   }
   function scale(factor) {
     zoom = clamp(zoom * factor, 0.4, 2.5) // multiplier for camera distance
   }
-  function aim(angle) {
+  function aim(angle,elevation=pitch) {
     yaw += Math.atan2(Math.sin(angle-yaw), Math.cos(angle-yaw))
+    pitch = elevation
   }
   function front(angle, elevation = .3, distance = 1) {
-    aim(angle)
-    pitch = elevation
+    aim(angle,elevation)
     zoom = distance
   }
-  return {press, release, sample, finishJump, reset, look, scale, aim, front}
+  return {press, release, sample, finishJump, reset, look, orbit, scale, aim, front}
 }
 
-// Mount only during gameplay. The browser handles Escape.
-export function bindControls(canvas, controls = createControls(), onError = console.warn) {
-  const scope = new AbortController()
-  const listen = (target,type,fn) => target.addEventListener(type,fn,{signal:scope.signal,passive:false})
-  const locked = () => document.pointerLockElement === canvas
-  listen(canvas,'click',async () => {
-    if (locked()) return
-    try { await canvas.requestPointerLock() } catch (error) { onError(error) }
+// Keep local camera preferences separate from character and shared farm saves.
+const speedKey='heya.turnSpeed'
+export let turnSpeed=1
+if(typeof window!=='undefined'){
+  try{
+    const value=Number(window.localStorage.getItem(speedKey))
+    if(value>=50 && value<=150 && value%10===0)turnSpeed=value/100
+  }catch{}
+}
+
+export function mountTurnSpeed(label) {
+  label.innerHTML='<span>转速</span><input type="range" min="50" max="150" step="10" aria-label="镜头转速"><span aria-hidden="true"></span>'
+  const slider=label.querySelector('input')
+  slider.value=Math.round(turnSpeed*100)
+  function display(){
+    const text=slider.value+'%'
+    slider.setAttribute('aria-valuetext',text)
+    slider.nextElementSibling.textContent=text
+  }
+  display()
+  slider.oninput=()=>{
+    turnSpeed=slider.valueAsNumber/100
+    display()
+  }
+  slider.onchange=()=>{
+    try{window.localStorage.setItem(speedKey,slider.value)}catch{}
+  }
+}
+
+// By default a third of the view turns 90 degrees. Limit sensitivity on narrow phones
+// and wide monitors. Positive screen Y looks down towards the ground.
+export function dragAngles(dx,dy,width,height) {
+  return {yaw:-dx*turnSpeed*1.5*Math.PI/clamp(width,640,1800),pitch:dy*turnSpeed*1.35/clamp(height,480,1080)}
+}
+
+export function wheelPixels(event,height) {
+  const unit=event.deltaMode===1?16:event.deltaMode===2?height:1
+  return clamp(event.deltaY*unit,-240,240)
+}
+
+// A tap may wobble a few pixels. Once it becomes a drag it cannot click,
+// even if the pointer returns to the starting point before release.
+export function pointerDrag(e) {
+  const {clientX:x,clientY:y,button=0,pointerId:id}=e
+  const radius=e.pointerType==='touch'?10:5
+  const mask=button===2?2:button===1?4:1
+  return {
+    id,button,x,y,dragging:false,
+    held(event){return !!(event.buttons&mask)},
+    move(event){
+      const px=event.clientX,py=event.clientY
+      const first=!this.dragging
+      if(first && Math.hypot(px-x,py-y)<=radius)return null
+      const delta={dx:px-this.x,dy:py-this.y,first}
+      this.x=px
+      this.y=py
+      this.dragging=true
+      return delta
+    }
+  }
+}
+
+// Only a held button can turn the view. Lost focus, capture and button
+// chords must never leave it following the cursor or synthesize a tap.
+export function bindViewDrag(canvas,{enabled,turn,tap,end}) {
+  let drag=null
+  function cancel() {
+    if(!drag)return
+    const {id}=drag
+    drag=null
+    canvas.classList.remove('dragging')
+    if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
+    end?.()
+  }
+  function move(e){
+    if(drag?.id!==e.pointerId)return
+    if(!enabled() || (e.type==='pointermove' && !drag.held(e)))return cancel()
+    const delta=drag.move(e)
+    if(!delta)return
+    if(delta.first)canvas.classList.add('dragging')
+    if(delta.dx || delta.dy)turn(delta,e,drag.button)
+  }
+  canvas.addEventListener('contextmenu',e=>{if(enabled())e.preventDefault()})
+  canvas.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary || (e.button!==0 && e.button!==2) || drag || !enabled())return
+    drag=pointerDrag(e)
+    canvas.setPointerCapture(e.pointerId)
   })
-  listen(document,'pointerlockchange',controls.reset)
-  listen(window,'blur',controls.reset)
-  listen(document,'visibilitychange',controls.reset)
-  listen(window,'keydown',e => {
-    if (!locked() || !keys.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return
-    e.preventDefault()
-    if (!e.repeat) controls.press(e.code,e.timeStamp)
+  canvas.addEventListener('pointermove',move)
+  canvas.addEventListener('pointerup',e=>{
+    if(drag?.id!==e.pointerId)return
+    move(e)
+    const clicked=drag?.button===0 && !drag.dragging && e.button===0
+    cancel()
+    if(clicked)tap?.(e)
   })
-  listen(window,'keyup',e => controls.release(e.code,e.timeStamp))
-  listen(document,'mousemove',e => {
-    if (locked()) controls.look(e.movementX,e.movementY)
-  })
-  listen(canvas,'wheel',e => {
-    if (!locked()) return
-    e.preventDefault()
-    const unit = [1,16,window.innerHeight][e.deltaMode] ?? 1
-    controls.scale(Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.001)))
-  })
-  // Safari pinch gestures
-  let previous = 1
-  listen(canvas,'gesturestart',e => {
-    if (!locked()) return
-    e.preventDefault()
-    previous = 1
-  })
-  listen(canvas,'gesturechange',e => {
-    if (!locked() || !(e.scale > 0)) return
-    e.preventDefault()
-    controls.scale(previous/e.scale)
-    previous = e.scale
-  })
-  return {sample:controls.sample, finishJump:controls.finishJump, dispose() {
-    scope.abort()
-    controls.reset()
-    if (locked()) document.exitPointerLock()
-  }}
+  const lost=e=>{if(e.pointerId===drag?.id)cancel()}
+  canvas.addEventListener('pointercancel',lost)
+  canvas.addEventListener('lostpointercapture',lost)
+  return {cancel,get active(){return !!drag}}
 }

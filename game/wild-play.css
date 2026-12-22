@@ -1,0 +1,103 @@
+/* Small paper controls stay along the edges. Leave the middle of the view for the duck. */
+body{--ink:#533f2a;--cream:#fff9e7;--leaf:#27604f;--rim:0 3px #87592e3d,0 5px 14px #64382220;color:var(--ink);font-family:ui-rounded,"Microsoft YaHei",system-ui,sans-serif}
+body button,body #status,.orbit,body .balance{box-shadow:var(--rim);background:linear-gradient(#fffef5,var(--cream));border:2px solid white}
+body .balance{display:flex;align-items:center;gap:7px;position:fixed;left:152px;top:19px;height:37px;padding:0 14px 0 7px;transform:none;color:#79491b;font-weight:800;font-size:15px}
+body .balance svg{width:26px;height:26px}
+body:has(#hike.walking) .balance{left:152px}
+body #hike{height:43px;min-width:110px;justify-content:space-around}
+body #hike kbd{background:#e6f4cf;color:#355b39;border-color:#a7c878;box-shadow:0 2px #b6cb96}
+body .tools{right:18px;top:18px}
+body .tools button{height:43px;padding:0 13px;gap:5px}
+.tools #front{padding:0 12px 0 5px}
+.tools #town{color:#6e441c;background:linear-gradient(#ffeb9d,#ffce53);box-shadow:0 3px #c48233,0 5px 13px #72391924}
+.tools #town:hover{background:#ffeb99}
+body #effects{right:195px!important;top:18px!important}
+body .tools #town,body .tools #home,body .tools #front{border-radius:50%;width:43px;padding:0}
+body .tools #town svg,body .tools #home svg{width:23px;height:23px;display:block}
+body .tools #front kbd{position:absolute;bottom:-4px;right:-3px;width:15px;height:15px;font-size:10px}
+body .drawing button,#hike span{display:flex;align-items:center;justify-content:center;gap:4px}
+body .drawing button svg{width:1.5em;height:1.5em;display:block}
+#hike span svg{width:16px;height:16px}
+.play-actions svg,.catch-card span svg{width:24px;height:24px}
+.catch-card span{display:flex;align-items:center;gap:7px}
+.catch-card b:before{content:"";display:inline-block;background:url(assets/coin.png) 8.5% center/320% auto;width:20px;vertical-align:middle;aspect-ratio:1;margin-right:3px}
+aside button,.orbit{color:var(--leaf)}
+body .tools button:hover,aside button:hover,body #effects:hover,body #hike:hover{background:#ffefb1}
+#hike:focus-visible,.play-panel button:focus-visible{outline:3px solid #266757;outline-offset:3px}
+.play-panel{
+  background:linear-gradient(#fffefa,#fff8de);position:fixed;bottom:max(25px,4.5vh);left:50%;transform:translateX(-50%);
+  border-radius:26px;box-shadow:0 4px #e2b876,0 8px 22px #28524847;border:3px solid white;
+  color:var(--ink);user-select:none;touch-action:none;font-size:14px;z-index:2
+}
+.play-panel[hidden],body.shooting .play-panel,.swing:not(.riding) .play-info,.swing.riding .mount,.fishing:not([data-phase="reel"]) :is(.line-track,.catch-progress),
+.fishing:is([data-phase="catch"],[data-phase="miss"]) .play-info,.catch-card:empty{display:none}
+.play-info{padding:13px 17px 12px;width:min(274px,calc(100vw - 66px))}
+.play-top,.play-actions,.play-panel button,.catch-card{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.play-top{margin:0 3px 11px}
+.play-top strong{font-size:16px;font-weight:800;color:var(--leaf)}
+.play-top span{font-size:12px;color:#80613a}
+.play-panel button{color:inherit;font:inherit;cursor:pointer;justify-content:center;white-space:nowrap;gap:7px;padding:6px 10px;min-height:37px;touch-action:none;-webkit-tap-highlight-color:transparent}
+.play-panel button:hover{filter:brightness(1.05)}
+.play-panel .action{background:linear-gradient(#ffe484,#ffc63e);box-shadow:0 3px #d88a25;flex:1;border-color:#ffda65;color:#673b11}
+.play-panel .action.pressed,.play-panel .action:active{transform:translateY(2px);box-shadow:0 1px #c7852e;background:#ffa939}
+.play-panel .mount,.play-panel .stop{background:none;box-shadow:none;border:none}
+.play-panel .mount{padding:8px 16px;font-size:15px}
+.play-panel .stop{font-weight:600;font-size:13px;color:#87613d}
+.play-panel .stop:hover,.play-panel .mount:hover{background:#ffefc0}
+.play-panel kbd{min-width:21px;padding:0 4px;height:20px;border-radius:7px;color:#734417;font-size:12px;border:1px solid #ecc06f;box-shadow:0 2px #dba13d;background:#fff9de}
+.line-track,.catch-progress{height:14px;margin:5px 3px 16px;border-radius:15px;background:linear-gradient(90deg,#81cce4,#c8ecf3 44%,#ffe698 56%,#ff8d77);box-shadow:inset 0 2px 3px #7f47213d;position:relative}
+.line-track i,.catch-progress i{position:absolute;top:0;bottom:0;width:38%;border-radius:20px;background:#4ac685;box-shadow:inset 0 0 0 2px #31a577}
+.line-track b{position:absolute;top:50%;transform:translate(-50%,-50%);width:10px;height:20px;border:2px solid #684837;background:white;border-radius:12px;box-shadow:0 2px 3px #61452d44}
+.line-track b::after{content:"";position:absolute;inset:0 0 50%;background:#ff7257;border-radius:20px 20px 0 0}
+.catch-progress{margin:-5px 4px 12px;height:6px;background:#e9dfbf}
+.catch-progress i{background:linear-gradient(90deg,#24b697,#90d449);box-shadow:none;left:0}
+.catch-card{white-space:nowrap;gap:12px;padding:10px 18px;min-height:42px}
+.catch-card strong{font-size:16px;color:var(--leaf)}
+.catch-card small{display:block;color:#94582c;margin-top:3px}
+.catch-card b{background:#ffe598;border-radius:18px;padding:6px 10px;color:#995717}
+.catch-fish{width:60px}
+.fishing[data-phase=wait] .action{background:#f5f0cf;box-shadow:none;cursor:default;border:0}
+.fishing[data-phase=wait] .action kbd{display:none}
+.fishing[data-phase=bite] .action,.swing.ready .action{background:linear-gradient(#89e39b,#49c89c);border-color:#61d591;color:#164d3a;box-shadow:0 3px #218468}
+.swing .line-track{background:#f4dba1}
+.swing .line-track i{left:36%;width:28%}
+.swing .line-track b{background:#ffbe3c;width:18px;height:18px}
+.swing .line-track b::after{inset:5px 3px auto;height:4px;border-radius:0;background:none;border:solid #613b1a;border-width:0 3px}
+.swing .line-track b::before{content:"";position:absolute;top:10px;left:5px;width:8px;height:4px;border-radius:60%;background:#f57427}
+.fishing .play-top strong::before{content:"";display:inline-block;width:10px;height:15px;border-radius:6px;background:linear-gradient(#fa6355 50%,white 50%);border:2px solid #835433;vertical-align:-4px;transform:rotate(24deg);margin-right:10px}
+.fishing[data-phase=bite] .play-top strong{color:#cf591e}
+@media(max-width:340px){.catch-card{padding:8px;gap:8px}.catch-fish{width:48px}.play-top strong{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){
+  .fishing[data-phase=bite] .action{animation:signal .55s ease-in-out infinite alternate}
+  @keyframes signal{to{box-shadow:0 3px #218468,0 0 0 5px #55cd955c}}
+  .catch-fish{animation:nibble .8s ease-in-out infinite alternate}
+  @keyframes nibble{to{transform:translateY(-3px) rotate(-3deg)}}
+}
+@media(max-width:800px){
+  body #hike{top:18px;left:16px}
+  body .balance,body:has(#hike.walking) .balance{left:18px;top:74px}
+  .play-panel{bottom:84px}
+}
+@media(min-width:621px) and (max-width:650px){
+  body #hike{min-width:0;top:13px}
+  body .balance,body:has(#hike.walking) .balance{top:64px}
+}
+@media(max-width:620px){
+  body .tools{top:12px;right:12px;gap:7px}
+  body .tools button{padding:0 9px;font-size:13px}
+  body #effects{right:181px!important;top:12px!important}
+  body #hike{top:68px;left:12px;min-width:0;height:38px}
+  body .balance,body:has(#hike.walking) .balance{left:auto;right:12px;top:68px;height:34px}
+  aside{right:12px}
+}
+@media(max-width:380px){
+  body #effects{right:176px!important}
+}
+@media(max-height:500px){
+  .play-panel{bottom:12px}
+  .play-info{padding:8px 12px}
+  .play-top{margin-bottom:5px}
+  .play-panel button{min-height:29px;padding-block:3px}
+  .line-track{margin-bottom:11px}
+  .catch-progress{margin-bottom:6px}
+}

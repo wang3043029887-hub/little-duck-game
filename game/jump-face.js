@@ -1,24 +1,25 @@
 import * as T from 'three'
-
-function pulse(t, start, full, release, end){
-  return T.MathUtils.smoothstep(t,start,full)*(1-T.MathUtils.smoothstep(t,release,end))
-}
+import {createFaceMotion} from './face-motion.mjs'
 
 // The GLB has a single textured face. Use the shop's eye centres and tangent
 // planes in rest space, so the expression follows the skinned head at any yaw.
-export function createJumpFace(duck){
+export function createDuckExpression(duck){
   const body = duck.getObjectByName('Xiaoya_Mesh')
+  const motion = createFaceMotion()
   const expression = new T.Vector3() // focus, smile, catchlight
+  const lids = new T.Vector3() // relaxed blink, happy squint, open bill
   const material = body.material.clone()
   body.material = material
   material.onBeforeCompile = shader=>{
     shader.uniforms.jumpFace = {value:expression}
-    const vars = 'uniform vec3 jumpFace;\nvarying vec3 restPoint, lidNormal;\n'
+    shader.uniforms.duckLids = {value:lids}
+    const vars = 'uniform vec3 jumpFace, duckLids;\nvarying vec3 restPoint, lidNormal;\n'
     shader.vertexShader = vars + shader.vertexShader
       .replace('#include <skinnormal_vertex>',`
         #include <skinnormal_vertex>
         restPoint = position;
-        vec3 cheek = vec3(position.x+.045,(position.y-.56)*1.4,position.z*.86);
+        // Fit the curvature of the yellow skin surrounding the baked eyes.
+        vec3 cheek = vec3(position.x+.064,(position.y-.55)*.87,position.z*.876);
         lidNormal = normalMatrix * mat3(skinMatrix) * cheek;
       `)
       .replace('#include <begin_vertex>',`
@@ -29,51 +30,75 @@ export function createJumpFace(duck){
           (1.-smoothstep(.105,.14,width)) * (1.-smoothstep(.555,.594,position.y));
         float lower = 1.-smoothstep(.478,.503,position.y);
         float corner = smoothstep(.035,.105,width);
-        transformed.y += bill * (jumpFace.y * (.020*corner - .018*lower)
+        float laugh = duckLids.z * (1.-smoothstep(.04,.105,width));
+        transformed.y += bill * (jumpFace.y * (.023*corner - .014*lower)
+                                + laugh * (.012 - .035*lower)
                                 + jumpFace.x * (.007*lower - .007*corner));
       `)
     shader.fragmentShader = vars + shader.fragmentShader
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
-        if(restPoint.x>.10 && restPoint.y>.41 && restPoint.y<.74 && any(greaterThan(jumpFace,vec3(0.)))){
+        if(restPoint.x>.09 && restPoint.y>.41 && restPoint.y<.74){
           float focus = jumpFace.x, smile = jumpFace.y;
+          float joy = duckLids.y, closed = max(duckLids.x,joy);
           bool left = restPoint.z < 0.;
           vec3 p = restPoint - (left ? vec3(.206,.600,-.158) : vec3(.201,.604,.163));
           vec3 right = left ? vec3(.231,0.,.973) : vec3(-.479,0.,.878);
           vec3 up = left ? vec3(-.054,.998,.013) : vec3(-.148,.986,-.081);
           vec2 eye = vec2(dot(p,right),dot(p,up)) / vec2(.070,.073);
           float r = length(eye);
-          float mask = 1.-smoothstep(1.02,1.36,r);
+          float mask = 1.-smoothstep(1.01,1.44,r);
           // Taper the upper lids inward for the long jump.
           float slope = (left ? -eye.x : eye.x)*.23;
           float effort = eye.y - slope - mix(1.55,.40,focus);
           float lid = smoothstep(-.04,.04,effort);
           float ink = (1.-smoothstep(.045,.105,abs(effort)))*(1.-smoothstep(.83,1.02,r))*focus;
-          // Both lids meet on an upward arch on the second flap.
-          float arc = eye.y - .14 + .66*eye.x*eye.x;
-          float stroke = length(vec2(max(abs(eye.x)-.65,0.),arc));
-          lid = max(lid,smoothstep(-.10,.02,abs(arc)+.08-2.1*(1.-smile)));
-          ink = max(ink,(1.-smoothstep(.098,.17,stroke))*smoothstep(.80,.97,smile));
-          lid *= mask;
-          vec3 skin = vec3(.95,.61,.032)+eye.y*vec3(.01,.054,.012);
+          // The baked eyes bulge outwards. Centre the closed lashes on the
+          // face, clear of the steep outer rim where a rounded tip would pinch.
+          vec2 lash = vec2((abs(restPoint.z)-.154)/.063,(restPoint.y-.601)/.073);
+          float happy = smoothstep(.0,.70,joy);
+          float u = min(abs(lash.x),.68);
+          float arc = lash.y - mix(-.14+.27*u*u,.19-.81*u*u,happy);
+          // Distance to a circular arc, including its rounded ends.
+          float radius = mix(1.95,.85,happy);
+          vec2 a = vec2(abs(lash.x),radius+(joy>.4 ? lash.y-.19 : -lash.y-.14));
+          vec2 endPoint = vec2(.67,sqrt(radius*radius-.67*.67));
+          float edge = a.x*endPoint.y < a.y*endPoint.x ? abs(length(a)-radius) : length(a-endPoint);
+          float thick = mix(.095,.132,happy);
+          float aa = clamp(.54*fwidth(edge),.026,.13);
+          float gap = (1.-closed)*1.58;
+          lid = max(lid,smoothstep(gap-.09,gap+.02,abs(arc)+.032));
+          ink = max(ink,(1.-smoothstep(thick-aa,thick+aa,edge))*smoothstep(.77,.97,closed));
+          lid = max(lid,smoothstep(.77,.96,closed))*mask;
+          // Match the two slightly different colour gradients on the GLB.
+          vec3 skin = left
+            ? vec3(.955,.629,.037)+eye.y*vec3(.005,.042,.010)+eye.x*vec3(.012,.031,.002)
+            : vec3(.960,.662,.045)+eye.y*vec3(.009,.077,.019)-eye.x*vec3(.000,.010,.002);
           diffuseColor.rgb = mix(diffuseColor.rgb,skin,lid);
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.05,.018,.009),ink);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.035,.012,.009),ink);
           normal = normalize(mix(normal,normalize(lidNormal),lid));
           roughnessFactor = mix(roughnessFactor,.75,lid);
           metalnessFactor *= 1.-lid;
           float blush = length((vec2(abs(restPoint.z),restPoint.y)-vec2(.248,.508))/vec2(.047,.054));
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.14,.12),.65*smile*(1.-smoothstep(.48,1.1,blush)));
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.12,.105),.73*smile*(1.-smoothstep(.48,1.1,blush)));
           vec2 glint = eye - mix(vec2(-.30,-.28),vec2(.23,.06),focus);
-          totalEmissiveRadiance += vec3(1.,.96,.86)*(jumpFace.z+focus*.85)*(1.-smoothstep(.10,.20,length(glint)));
+          // The animated catchlight belongs on the exposed iris only.
+          float visibleIris = (1.-lid)*(1.-smoothstep(.28,.67,closed));
+          totalEmissiveRadiance += vec3(1.,.96,.86)*(jumpFace.z+focus*.85)
+                                  *visibleIris*(1.-smoothstep(.10,.20,length(glint)));
         }
       `)
   }
 
-  // Sample clip time, not wall time. The second flap rewinds to frame 6.
-  return function update(mode,t,second){
-    const focus = mode==='long' ? pulse(t,.29,.41,.59,.80) : 0
-    const smile = second ? pulse(t,.29,.43,.66,.82) : 0
-    const gleam = mode==='double' && !second ? pulse(t,.29,.42,.55,.66) : 0
-    expression.set(focus,smile,gleam)
+  function update(dt,cues){
+    const p=motion.update(dt,cues)
+    expression.set(p.focus,p.smile,p.gleam)
+    lids.set(p.blink,p.joy,p.laugh)
   }
+  function reset(){
+    motion.reset()
+    expression.set(0,0,0)
+    lids.set(0,0,0)
+  }
+  return {update,reset,celebrate:motion.celebrate}
 }

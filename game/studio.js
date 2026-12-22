@@ -36,7 +36,7 @@ export function createStudio(canvas,actions){
     orbitStart=null
     restoreView=null
     $('circle').setAttribute('aria-pressed','false')
-    $('circle').querySelector('span').textContent='环绕'
+    $('circle').querySelector('span').textContent='自动'
   }
   function toggleOrbit(){
     if(orbitStart!==null){stopOrbit();return}
@@ -84,7 +84,8 @@ export function createStudio(canvas,actions){
     const suffix=isVideo?(blob.type.includes('mp4')?'mp4':'webm'):'png'
     link.href=lastURL
     link.download='小牙-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+suffix
-    link.textContent=isVideo?'保存视频':'保存照片'
+    link.setAttribute('aria-label',isVideo?'保存视频':'保存照片')
+    link.title=link.getAttribute('aria-label')
     $('album').disabled=false
     reviewShot()
   }

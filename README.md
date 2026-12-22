@@ -1,6 +1,6 @@
 # 小牙 · Heya
 
-试玩版 **1214i**。从开场动画进入小镇，在蝴蝶结衣铺试装，或者到草坪散步、划船、钓鱼和拍摄。
+完整版 **2026.12.22.1**。开场、小镇、山野、庄园和云泡秘境已整合。衣铺使用可扩容的立体玻璃展柜，花房有三种立体花材，小牙会随动作改变表情。新版裱花可绕开糖饰，支持各层侧面和底边，可继续编辑 2026.12.16.2 的蛋糕。
 
 ## 换电脑继续开发
 
@@ -15,13 +15,24 @@ cd little-duck-game
 
 ## 本地启动
 
-需要 Python 3 和支持 WebGL 2 的浏览器。游戏依赖和资源已随仓库提供，无需安装 npm 包。
+请使用支持 WebGL 2 的浏览器。游戏依赖和资源已随仓库提供，无需安装 npm 包。
 
-- **macOS** 可双击仓库根目录的 `启动小牙.command`。也可以在仓库根目录执行 `zsh 启动小牙.command`。
-- **Windows** 在仓库根目录打开 PowerShell，执行 `py -3 -m http.server 5186 --bind 127.0.0.1 --directory game`。
-- **Linux 或 macOS** 在仓库根目录执行 `python3 -m http.server 5186 --bind 127.0.0.1 --directory game`。
+- **Windows x64** 双击根目录的 `启动小牙.cmd`，使用自带 Python 运行环境。可在服务开启后[进入游戏](http://127.0.0.1:52992/heya.html)。
+- **macOS** 安装 Python 3.12 后在仓库目录执行 `zsh 启动小牙.command`。沿用原 Mac 端口 5186。
+- **Linux** 安装 Python 3.12 后在仓库目录执行 `python3 -B launch.py`。
 
-启动后访问 [小牙开场](http://127.0.0.1:5186/heya.html?v=1214i)。请通过本地服务器打开游戏，直接双击 HTML 文件可能无法加载模块和模型。游玩时保留终端窗口，按 Ctrl+C 可停止服务。
+启动后保留终端窗口，按 Ctrl+C 停止。要沿用旧浏览器存档，请保持原来的浏览器、主机名与端口。例如之前在 5186 端口游玩，可在 Windows 项目目录的 PowerShell 中运行 `.\启动小牙.cmd --port 5186`。局域网功能仅在可信网络使用，见[玩法说明](开始玩.txt)和[庄园指南](庄园指南.md)。
+
+## 继续开发
+
+直接修改仓库内的源码和素材。小镇、花房、衣铺和烘焙屋在 `game/`，庄园与秘境在 `game/manor/`。本机启动器和联机房间逻辑分别在 `launch.py` 和 `rooms.py`。浏览器存档、个人聊天记录及制作过程中的备份不会随 Git 迁移。
+
+在仓库根目录使用 Node.js 24 和完整的 Python 3.12 运行测试。Windows 自带的精简 Python 仅用于玩游戏，运行房间测试请用单独安装的 Python。
+
+```sh
+node --test "game/*.test.mjs" "game/manor/*.test.mjs" "checks/*.test.mjs"
+python -B -I checks/rooms/test_rooms.py
+```
 
 ## 操作
 

@@ -2,15 +2,34 @@ import {sound} from './sound.js'
 import * as T from 'three'
 
 const key = 'little-duck-v1'
-export const save = JSON.parse(localStorage.getItem(key) || 'null') ||
-  {coins:1, owned:false, wearing:false, found:[]}
+function wallet(raw){
+  let state
+  try{state=JSON.parse(raw)}catch{}
+  if(!state||Array.isArray(state)||typeof state!=='object')state={}
+  if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=1
+  if(!Array.isArray(state.found))state.found=[]
+  return state
+}
+let raw
+try{raw=localStorage.getItem(key)}catch{}
+export const save=wallet(raw)
 export function persist(){
-  localStorage.setItem(key,JSON.stringify(save))
+  try{localStorage.setItem(key,JSON.stringify(save))}catch{}
   document.querySelector('#balance').textContent = save.coins
 }
-export function glasses(model){
+function refresh(raw){
+  const next=wallet(raw)
+  for(const k of Object.keys(save))if(!(k in next))delete save[k]
+  Object.assign(save,next)
+  const balance=document.querySelector('#balance')
+  if(balance)balance.textContent=save.coins
+  dispatchEvent(new Event('outfit-change'))
+}
+addEventListener('storage',e=>{if(e.key===key)refresh(e.newValue)})
+addEventListener('pageshow',e=>{if(e.persisted)try{refresh(localStorage.getItem(key))}catch{}})
+export function glasses(model,color=0x46202b){
   const frames = new T.Group()
-  const brown = new T.MeshStandardMaterial({color:0x46202b,roughness:.34})
+  const brown = new T.MeshStandardMaterial({color,roughness:.34})
   const gold = new T.MeshStandardMaterial({color:0xffbd50})
   function part(geometry,material,x,y,z){
     const mesh = new T.Mesh(geometry,material)
@@ -81,9 +100,11 @@ export function placeCoins(scene,player){
       const {coin,id} = active[i]
       coin.rotation.y = .65*Math.sin(time*2+id)
       coin.position.y = .35+.05*Math.sin(time*3+id)
-      if(player.position.distanceTo(coin.position)<.66){
+      const taken=save.found.includes(id)
+      if(taken||player.position.distanceTo(coin.position)<.66){
         scene.remove(coin)
         active.splice(i,1)
+        if(taken)continue
         save.found.push(id)
         sound('coin')
         save.coins++

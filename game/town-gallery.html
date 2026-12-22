@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffbf2">
+  <title>模型图鉴 · 鸭鸭小镇</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="town-gallery.css?v=1">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="duck" viewBox="0 0 58 54" aria-hidden="true">
+        <path d="M26 15C19 9 21 2 25 3Q30 3 30 11C32 2 39 3 38 8Q37 12 32 15" fill="#ffbc36" stroke="#744521" stroke-width="2.2"/>
+        <path d="M3 33C3 22 13 11 28 11S54 21 54 33C54 45 42 50 28 50S3 44 3 33" fill="#ffd44a" stroke="#734626" stroke-width="2.5"/>
+        <ellipse cx="22" cy="28" rx="2.2" ry="3.3" fill="#482f1b"/><ellipse cx="40" cy="28" rx="2.2" ry="3.3" fill="#482f1b"/>
+        <ellipse cx="15" cy="34" rx="4.5" ry="2.8" fill="#ff9567"/><ellipse cx="46" cy="34" rx="4" ry="2.8" fill="#ff9567"/>
+        <path d="M24 36Q32 29 40 36Q40 40 32 41Q22 40 24 36" fill="#ff8731" stroke="#86441c" stroke-width="1.6"/>
+      </svg>
+      鸭鸭小镇 <span>模型图鉴</span>
+    </div>
+    <a class="town" href="./index.html?view=shops&amp;v=town-glb1">进入小镇
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+    </a>
+  </header>
+  <main>
+    <article>
+      <div class="stage">
+        <canvas id="view" tabindex="0" aria-label="模型预览，拖动旋转，滚轮或双指缩放，按 R 复位"></canvas>
+        <div class="tag"><span id="number"></span><span id="category"></span></div>
+        <div class="controls">
+          <button id="spin" title="自动旋转" aria-label="自动旋转" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M15.5 6.3c4.2.7 6.5 2.4 6.5 4.3 0 2.6-4.5 4.6-10 4.6s-10-2-10-4.6c0-2 2.6-3.5 6-4.2m-2.5-3L9 6.3l-3 3.6m6 1V19"/></svg>
+          </button>
+          <button id="reset" title="复位视角 (R)" aria-label="复位视角"><svg viewBox="0 0 24 24"><path d="M3.4 11A8.6 8.6 0 1 1 5 17M3 5.5V11h5.5"/></svg></button>
+        </div>
+        <button class="step" id="prev" aria-label="上一个模型"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button class="step" id="next" aria-label="下一个模型"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <div id="status" role="status">模型加载中…</div>
+        <div class="hint">
+          <svg viewBox="0 0 24 24"><path d="M4 12h16m-12-4-4 4 4 4m8-8 4 4-4 4"/></svg>
+          拖动旋转 <i></i> <span class="mouse">滚轮缩放</span><span class="touch">双指缩放</span>
+        </div>
+      </div>
+      <div class="details">
+        <div aria-live="polite"><h1 id="title"></h1><p id="spec"></p></div>
+        <a id="download" download>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></svg>下载 GLB
+        </a>
+      </div>
+    </article>
+    <aside>
+      <div class="heading"><h2>小镇藏品</h2><span id="counter"></span></div>
+      <div id="items" role="group" aria-label="选取模型"></div>
+    </aside>
+  </main>
+  <script type="module" src="town-gallery.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#aff0ed">
+<title>小牙 · 云朵庄园</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffca34'/%3E%3Ccircle cx='10' cy='14' r='1.6'/%3E%3Ccircle cx='22' cy='14' r='1.6'/%3E%3Cellipse cx='16' cy='20' rx='6' ry='3' fill='%23ee7524'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="manor/ui.css?v=1">
+<link rel="stylesheet" href="view-controls.css?v=1">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="world" tabindex="0" aria-label="云朵庄园。左键点击行走和互动，右键拖动环视，方向键或 WASD 按画面方向移动"></canvas>
+<div id="tags"></div>
+<div id="hud"></div>
+<div id="stick"><div></div></div>
+<div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+<div id="toast" role="status"></div>
+<div id="tip" hidden></div>
+<div id="load"><div class="spinner"></div><b>云朵庄园</b><progress value="0" max="100"></progress></div>
+<script type="module">
+import('./manor/main.js?v=2').catch(err=>{
+ console.error(err)
+ const el=document.querySelector('#load')
+ el.innerHTML='<b>庄园还没加载好</b><p></p><button onclick="location.reload()">重试</button>'
+ el.querySelector('p').textContent=location.protocol==='file:'?'请从启动小牙.cmd 进入':String(err.message).slice(0,140)
+})
+</script>
+</body></html>

@@ -1,8 +1,10 @@
 import * as T from 'three'
-export const bend=z=>2.2*Math.sin(-z*.119)
+import {businessAt,makeShops} from './town-houses.js'
+import {bend,gateZ,gateX,yaw as archYaw,scale as archScale} from './gate-path.mjs'
+export {bend}
 export const curb=x=>T.MathUtils.smoothstep(Math.abs(x),2.85,3.13)*.095
 
-export function makeLane(group,shop,house,garden){
+export function makeLane(group,shop,house){
   let seed=91
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
   const batch=new Map()
@@ -27,7 +29,7 @@ export function makeLane(group,shop,house,garden){
     group.add(m)
   }
   for(const side of [-1,1]){
-    for(let i=-3;i<=5;i++){
+    for(let i=-3;i<=4;i++){
       const z=-i*6.8+(side===1?-1.8:0), boutique=i===0&&side===-1
       const model=(boutique?shop:house).scene.clone()
       const w=boutique?7.05:5.85+random()*.83
@@ -43,15 +45,36 @@ export function makeLane(group,shop,house,garden){
         mat.color.set([0xffebe4,0xfff6ee,0xffdbbd,0xfff4d8][(i+4+side)%4])
         mat.emissiveMap=mat.map;mat.emissive.set(0x653626)
       })
-      group.add(model);shadeAt(bend(z)+side*5.4,z,4.4,8)
+      const place=businessAt(side,z)
+      if(!place?.model){
+        if(boutique)model.userData.destination='boutique'
+        group.add(model)
+        shadeAt(bend(z)+side*5.4,z,4.4,8)
+      }
       for(const j of [-1,1]){
         const pz=z+j*1.99,px=bend(pz)+side*3.87
+        if(pz < -28.7 || (j===1 && ['bakery','florist','post'].includes(place?.id))) continue
         shadeAt(px,pz,1.45,1.14)
         add(pot,0xc79873,px,.33,pz,.35,.49,.35)
+        add(pot,0x94533b,px,.49,pz,.348,.055,.348)
         add(pot,0xf1be8d,px,.56,pz,.37,.085,.37)
+        add(pot,0xb7764c,px,.116,pz,.306,.06,.306)
+        const variety=(i+4)*2+(j===side?1:0)+(side===1?2:0)
+        const crest=.89+.095*Math.sin(variety*4)
         for(let k=0;k<48;k++){
           const a=k*2.4,r=.32*Math.sqrt(k/48)
-          add(round,[0x839032,0x65772e,0x555e22,0xb5aa42][k%4],px+r*Math.cos(a),.86-r*.74,pz+r*Math.sin(a),.105,.12,.105)
+          add(round,[0x839032,0x65772e,0x555e22,0xb5aa42][k%4],px+r*Math.cos(a),crest-r*.74,pz+r*Math.sin(a),.105,.12,.105)
+        }
+        // Echo the flowers on the arch, with occasional foliage-only pots.
+        if(variety%3!==0)for(let n=0;n<3;n++){
+          const a=variety+n*2.09,x=px+.22*Math.cos(a),z=pz+.22*Math.sin(a)
+          const y=crest+.014+.05*Math.sin(a)
+          for(let k=0;k<5;k++){
+            const b=k*Math.PI*.4+a
+            add(round,variety%2 && n!==1?0xff9183:0xffede0,
+              x+.075*Math.cos(b),y+.067*Math.sin(b),z-.036*Math.sin(b),.062,.06,.05)
+          }
+          add(round,0xffb733,x,y+.014,z+.04,.053,.052,.04)
         }
       }
     }
@@ -64,21 +87,38 @@ export function makeLane(group,shop,house,garden){
       add(block,i%3?0xe0ae87:0xf3c8a0,x+side*3,.04,z,.21,.12,.411/Math.cos(yaw),yaw)
     }
   }
+  // Continue the garden past the pillars so a sideways glance never sees the road end.
+  for(const side of [-1,1]){
+    const c=Math.cos(archYaw),s=Math.sin(archYaw)
+    function shrub(color,u,y,v,r,h,d){
+      add(round,color,gateX+c*side*u+s*v,y,gateZ-s*side*u+c*v,r,h,d,archYaw)
+    }
+    const offset=side*3.43*archScale
+    shadeAt(gateX+offset*c,gateZ-offset*s,4.9,3.5)
+    for(let i=0;i<9;i++){
+      const u=4.36+i*.52
+      const h=1.16+random()*.42
+      shrub(0x56712d,u,h*.52,-.6,.88,h*.82,.85)
+      shrub(0x799334,u,h,-.55,.71,h*.52,.76)
+      for(let j=0;j<9;j++){
+        const x=u+random()*.46-.23,y=.11+random()*h
+        const z=.92-y*.65+random()*.2
+        shrub([0x65772e,0x839032,0xb5aa42][j%3],x,y,z,.31,.32,.35)
+        if(j%3===0){
+          for(let k=0;k<5;k++){
+            const a=k*Math.PI*.4
+            shrub(i%2?0xffede0:0xff9183,x+.08*Math.cos(a),y+.08*Math.sin(a),z+.32,.068,.065,.05)
+          }
+          shrub(0xffb733,x,y,z+.365,.058,.06,.05)
+        }
+      }
+    }
+  }
   for(const {geo,color,poses} of batch.values()){
     const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color}),poses.length)
+    m.userData.walkable=geo===block
     poses.forEach((p,i)=>m.setMatrixAt(i,p));group.add(m)
   }
-  const arch=new T.Shape()
-  arch.moveTo(-6,0);arch.lineTo(-6,4.6);arch.lineTo(-4.7,4.6)
-  arch.lineTo(-4.7,5.75);arch.lineTo(-3.6,5.75);arch.lineTo(-3.6,5.1)
-  arch.quadraticCurveTo(0,7.65,3.6,5.1)
-  arch.lineTo(3.6,5.75);arch.lineTo(4.7,5.75);arch.lineTo(4.7,4.6)
-  arch.lineTo(6,4.6);arch.lineTo(6,0)
-  const gate=new T.ShapeGeometry(arch),uv=gate.attributes.uv
-  for(let i=0;i<uv.count;i++)uv.setXY(i,.81+.031*uv.getX(i),.416+.055*uv.getY(i))
-  const portal=new T.Mesh(gate,new T.MeshBasicMaterial({map:garden}))
-  portal.position.set(bend(-31),0,-31)
-  group.add(portal)
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1024
   const ctx=canvas.getContext('2d')
   ctx.fillStyle='#423138';ctx.fillRect(0,0,1024,1024)
@@ -115,5 +155,7 @@ export function makeLane(group,shop,house,garden){
       #include <colorspace_fragment>
     }`})
   const floor=new T.Mesh(new T.PlaneGeometry(30,60),material)
+  floor.userData.walkable=true
   floor.rotation.x=-Math.PI/2;floor.position.z=-3;group.add(floor)
+  return makeShops(group)
 }
