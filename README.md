@@ -4,14 +4,14 @@
 
 ## 换电脑继续开发
 
-用有仓库权限的账号登录 GitHub Desktop，选择 **File → Clone Repository → URL**，粘贴 `https://github.com/aigcsusan-boop/little-duck-game.git`，然后用编辑器打开下载的文件夹。也可以在终端执行以下命令。
+用有仓库权限的账号登录 GitHub Desktop，选择 **File → Clone Repository → URL**，粘贴 `https://github.com/wang3043029887-hub/little-duck-game.git`，然后用编辑器打开下载的文件夹。也可以在终端执行以下命令。
 
 ```sh
-git clone https://github.com/aigcsusan-boop/little-duck-game.git
+git clone https://github.com/wang3043029887-hub/little-duck-game.git
 cd little-duck-game
 ```
 
-切换设备前，请把当前修改提交并推送到 GitHub。另一台电脑上的已有副本可在工作区干净时用 **Fetch origin → Pull origin** 或 `git pull --ff-only` 更新。直接下载 ZIP 适合试玩，继续提交修改建议使用克隆。
+切换设备前，请把当前修改提交并推送到 GitHub。另一台电脑上的已有副本可在工作区干净时用 **Fetch origin → Pull origin** 或 `git pull --ff-only` 更新。首次克隆私有仓库时，请使用有访问权限的 GitHub 账号。
 
 ## 本地启动
 
@@ -32,6 +32,13 @@ cd little-duck-game
 ```sh
 node --test "game/*.test.mjs" "game/manor/*.test.mjs" "checks/*.test.mjs"
 python -B -I checks/rooms/test_rooms.py
+```
+
+### 浏览器回归测试
+需要桌面 Chrome 和 Playwright。在仓库根目录运行以下命令，脚本会启动临时单机服务并使用独立存档，测试开场、场景切换、购买、烘焙、送礼和旧版草稿。
+```sh
+npm install --no-save --no-package-lock playwright
+node checks/browser/run.cjs
 ```
 
 ## 操作
