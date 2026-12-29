@@ -1,3 +1,4 @@
+import {measuringScene} from '../device-quality.mjs'
 import * as T from 'three'
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js'
 import {player,guestGroup,burst,screen,$} from './view.js'
@@ -54,7 +55,7 @@ export function createFriends(api){
  try{
   profile=localStorage.getItem(profileKey)||profile
   if(!plainId(profile))profile=humanId()
-  localStorage.setItem(profileKey,profile)
+  if(!measuringScene)localStorage.setItem(profileKey,profile)
   const f=JSON.parse(localStorage.getItem(listKey)||'{}')
   for(const [id,hero] of Object.entries(f))if(plainId(id)&&Object.hasOwn(R.heroes,hero))friends[id]=hero
  }catch{}
@@ -67,16 +68,21 @@ export function createFriends(api){
  const friendDB=()=>{try{localStorage.setItem(listKey,JSON.stringify(friends))}catch{}}
  const update=()=>{if(api.ui?.opened==='party')api.ui.showSheet()}
  function publish(){
-  const world={build:s.build,plots:s.plots,logs:s.logs,clock:Date.now()}
+  const world={build:s.build,plots:s.plots,logs:s.logs,clock:Date.now(),air:s.air,coopReady:s.coopReady,sky:R.daylight(s.sky),weather:s.weather,starLight:s.starLight}
   if(api.mode==='arena')world.game=api.arena?.snapshot?.()
   return world
  }
  function loadField(data){
   if(!data?.build||!Array.isArray(data.plots)||data.plots.length!==20)return
   const t=Date.now()
-  const snapshot=R.restore(JSON.stringify({v:1,bag:{},build:data.build,plots:data.plots,logs:data.logs}),Number.isFinite(data.clock)?data.clock:t)
+  const moment=Number.isFinite(data.clock)&&Math.abs(data.clock-t)<86400000?data.clock:t
+  const snapshot=R.restore(JSON.stringify({v:1,bag:{},build:data.build,plots:data.plots,logs:data.logs,
+   coopReady:data.coopReady,air:data.air,sky:data.sky,weather:data.weather,starLight:data.starLight}),moment)
+  const delta=t-moment
+  if(snapshot.coopReady)snapshot.coopReady+=delta
+  if(snapshot.air.ready)snapshot.air.ready+=delta
+  s.coopReady=snapshot.coopReady;s.air=snapshot.air;s.sky=snapshot.sky;s.weather=snapshot.weather;s.starLight=snapshot.starLight
   if(Number.isFinite(data.clock))for(const p of snapshot.plots)if(p?.crop){
-   const delta=t-data.clock
    p.ready+=delta;p.sown+=delta;if(p.nextWater)p.nextWater+=delta
   }
   s.plots=snapshot.plots;s.logs=snapshot.logs;s.build=snapshot.build
@@ -113,6 +119,7 @@ export function createFriends(api){
   }
   a.ready=state.ready===true
   a.where=state.map==='arena'?'arena':'farm'
+  a.match=state.match;a.wave=state.wave
   a.target.set(small(state.x),within(small(state.y),0,2),small(state.z))
   a.yaw=small(state.r);a.walking=!!state.walking
   return a
@@ -126,7 +133,7 @@ export function createFriends(api){
    if(kind==='play'&&guest()&&from===room.host&&data.phase==='result'&&data.id===mission&&
        api.mode==='arena'&&api.arena?.support&&!api.arena.stats.over){
     const r=api.arena.stats
-    api.arena.receive({id:mission,wave:r.wave,mobs:[],hp:r.hp,max:r.max,over:true,won:data.won===true})
+    api.arena.receive({id:mission,wave:r.wave,mobs:[],hp:r.hp,max:r.max,over:true,won:data.won===true,crowns:data.crowns})
    }
    if(kind==='friend'&&data.to===room.id){
     if(pending.has(from)){
@@ -162,6 +169,7 @@ export function createFriends(api){
   try{
    const p=player.position
    const state={map:api.mode,x:p.x,y:p.y,z:p.z,r:player.rotation.y,hero:s.hero,ready}
+   if(api.mode==='arena'){state.match=api.arena.stats.key;state.wave=api.arena.stats.wave}
    const data=await call({op:'sync',token:cur.token,code:cur.code,state,after,events:queue.splice(0,10),world:guest()?undefined:publish()})
    if(room!==cur)return
    retries=0;members=data.players
@@ -188,7 +196,7 @@ export function createFriends(api){
    const res=await call({op,avatar:s.hero,profile,code})
    room=res;after=0;nextSync=0;queue=[];members=[];retries=0;ready=false;buildCode='';mission=''
    api.farm.stop()
-   if(guest()){backup={plots:s.plots,logs:s.logs,build:s.build};loading=true}
+   if(guest()){backup={plots:s.plots,logs:s.logs,build:s.build,air:s.air,coopReady:s.coopReady,sky:s.sky,weather:s.weather,starLight:s.starLight};loading=true}
    api.redraw();sound('up')
   }catch(e){toast(e.message.includes('fetch')?'连不上庄园，检查是否从启动器打开':e.message)}
   finally{busy=false}
@@ -204,6 +212,7 @@ export function createFriends(api){
    Object.assign(s,backup);backup=null;api.farm.stop();api.farm.refresh();api.farm.back()
   }
   if(tell)call({op:'leave',code:old.code,token:old.token},true).catch(()=>{})
+  api.syncFarm()
   api.redraw()
  }
  addEventListener('pagehide',()=>leave())
@@ -274,6 +283,6 @@ export function createFriends(api){
   else toast('做客中 · 点嫩苗帮忙浇水')
  }
  return {tick,panel,command,send,visit,leave,controls,get notice(){return notice},get guest(){return guest()},get connected(){return !!room},
- get code(){return room?.code},get seat(){return seat()},get saveData(){return backup?{...s,...backup}:s},
+ get code(){return room?.code},get id(){return room?.id},get seat(){return seat()},get saveData(){return backup?{...s,...backup}:s},
  get host(){return room&&!guest()},get ready(){return ready},set ready(v){ready=v},get peers(){return peers}}
 }

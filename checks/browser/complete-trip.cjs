@@ -1,0 +1,117 @@
+// Play through the actual shell without fixtures, test parameters or save injection.
+// browser.newPage creates a separate, fresh browser context for each guest.
+const {chromium}=require('playwright')
+const fs=require('node:fs'),path=require('node:path')
+const assert=require('node:assert/strict'),errors=[]
+const base=process.env.SITE||'http://127.0.0.1:52992'
+const dir=process.env.TRIP_OUT||path.join(__dirname,'results','complete-trip')
+fs.mkdirSync(dir,{recursive:true})
+
+async function controls(tab){
+ tab.setDefaultTimeout(44000)
+ tab.on('pageerror',e=>errors.push(e.message))
+ tab.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+ const at=s=>tab.frameLocator('#meadow').locator(s)
+ const cmd=id=>at('[data-cmd="'+id+'"]:visible').last()
+ const shot=async name=>{await tab.waitForTimeout(360);await tab.screenshot({path:path.join(dir,name+'.jpg'),quality:93});console.log(name)}
+ const enter=async()=>{
+  await tab.goto(base+'/heya.html')
+  await tab.locator('.skip').click()
+  await tab.locator('.play:enabled').waitFor()
+  assert.equal(await tab.locator('.play').innerText(),'Play')
+  assert.equal(await tab.locator('.action button').count(),1)
+  await tab.locator('.play').click()
+  await town()
+ }
+ const town=async()=>{await at('#hammer-trip').waitFor();await at('#loading').waitFor({state:'detached'});await tab.locator('.back').waitFor()}
+ const open=async()=>{await at('#outing-open').click();await at('[data-case]').waitFor()}
+ const lamp=async()=>{await open();await at('[data-page="4"]').click();await at('.lamp-canvas canvas').waitFor()}
+ const travel=async()=>{await open();await at('[data-case]').click();await at('[data-export]').waitFor()}
+ await enter()
+ return {at,cmd,shot,town,lamp,travel}
+}
+
+async function main(){
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:800}})
+  const one=await controls(page)
+  await one.at('#hammer-trip').click()
+  await one.cmd('mode-elite').click()
+  await one.cmd('level-0').click()
+  assert.equal(await one.at('.island-id b').innerText(),'铃兰卫士')
+  await one.cmd('start').click()
+  await one.at('#combat').waitFor()
+  assert.equal(await page.frames().find(f=>f.url().includes('hammer.html')).evaluate(()=>typeof window.hammerStatus),'undefined')
+  await page.keyboard.down('w');await page.waitForTimeout(450);await page.keyboard.up('w')
+  await page.keyboard.down('j')
+  const result=one.at('[data-page=result][open]')
+  for(let i=0;i<120&&!await result.isVisible();i++){
+   await page.waitForTimeout(300)
+   if(!await result.isVisible()&&i%4===2)await page.keyboard.press('k')
+   if(!await result.isVisible()&&i%6===4)await page.keyboard.press('l')
+  }
+  await page.keyboard.up('j')
+  await result.waitFor({timeout:10000})
+  console.log(await result.innerText())
+  await one.shot('01-首胜')
+  assert((await result.innerText()).includes('挑战成功'))
+  const stars=await result.locator('.awards .lit').count()
+  const time=await result.locator('.stat b').first().innerText()
+  assert(stars>=1&&stars<=3)
+  assert.match(time,/^\d+\.\ds$/)
+  await one.cmd('collect').click()
+  const homeAction=id=>one.at('#workroom [data-action="'+id+'"]')
+  await homeAction('pick-lily').waitFor()
+  assert.equal(await homeAction('pick-lily').getAttribute('aria-pressed'),'true')
+  await one.shot('01b-单人直达收藏')
+  await homeAction('done').click()
+  await homeAction('exit').click()
+  await one.town();await one.lamp()
+  assert.equal(await one.at('[data-pin].lit').count(),1)
+  await one.at('[data-pin=hammer].hanging').waitFor()
+  await one.shot('02-点亮星锤')
+  await one.at('[data-case]').click()
+  assert.equal(await one.at('[data-total=wins] b').innerText(),'1')
+  const written=page.waitForEvent('download')
+  await one.at('[data-export]').click()
+  const archive=fs.readFileSync(await (await written).path())
+  console.log('Actual travel save',archive.length,'bytes')
+  const q=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
+  const two=await controls(q)
+  await two.travel()
+  assert.equal(await two.at('[data-total=wins] b').innerText(),'0')
+  const file=q.waitForEvent('filechooser')
+  await two.at('[data-import]').tap()
+  await (await file).setFiles({name:'小牙存档.json',mimeType:'application/json',buffer:archive})
+  await two.at('[data-replace]').waitFor()
+  assert.equal(await two.at('[data-total=wins] strong').innerText(),'1')
+  await two.shot('03-导入预览')
+  await two.at('[data-replace]').tap();await two.at('#stamp-note:visible').waitFor()
+  await two.town();await two.lamp()
+  assert.equal(await two.at('[data-pin].lit').count(),1)
+  await two.at('[data-pin=hammer].hanging').waitFor()
+  await two.shot('04-新浏览器')
+  await two.at('[data-close]').click()
+  await two.at('#hammer-trip').click()
+  await two.cmd('mode-elite').tap()
+  await two.cmd('level-0').tap()
+  assert.equal(await two.at('.island-id b').innerText(),'铃兰卫士')
+  assert.equal(await two.at('.island-id .awards .lit').count(),stars)
+  assert.equal(await two.at('.island-id small').innerText(),time)
+  console.log('Matched result',stars,'stars',time)
+  await two.shot('05-星级与用时')
+  await two.cmd('home').click();await two.town()
+  await two.travel()
+  await two.at('[data-previous]').click();await two.at('[data-replace]').click()
+  await two.at('#stamp-note:visible').waitFor()
+  await two.town();await two.lamp()
+  assert.equal(await two.at('[data-pin].lit').count(),0)
+  await two.shot('06-撤回')
+  await two.at('[data-close]').click();await q.locator('.back').click()
+  await q.locator('.ready .play').waitFor()
+  assert.deepEqual(errors,[])
+  console.log('Complete game, two fresh profiles, real keyboard win, award visible, transfer, verified times, undo, Play returned. PASS')
+ }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

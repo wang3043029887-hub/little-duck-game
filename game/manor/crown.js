@@ -34,17 +34,19 @@ export function crownQuest(parent){
   root.visible=trail.visible=bubble.visible=shield.visible=false
   button?.remove();button=null;foe=null;goal=null
  }
- function start(e){
+ function start(e,point){
   if(foe||e.crownLost)return
   e.crownLost=true;foe=e
   const p=player.position,side=p.x>0?-1:1
-  root.position.set(side*4.8,.09,p.z>0?-1.8:1.8)
+  if(point)root.position.set(point[0],.09,point[1])
+  else root.position.set(side*4.8,.09,p.z>0?-1.8:1.8)
   root.visible=trail.visible=bubble.visible=shield.visible=true
   button=document.createElement('button');button.className='crown-guide';button.dataset.do='follow'
-  button.ariaLabel='追上王冠';button.innerHTML=icon('trophy',32)+'<b>夺冠</b>'
+  button.ariaLabel='追上王冠 [C]';button.ariaKeyShortcuts='C';button.title=button.ariaLabel
+  button.innerHTML=icon('trophy',32)+'<b>夺冠</b>'
   $('tags').append(button)
   update(0)
-  toast('跑进金圈，夺回王冠')
+  toast(point?'帮队友夺冠 · 跑进金圈':'跑进金圈，夺回王冠')
  }
  function update(t){
   if(!foe)return
@@ -69,14 +71,16 @@ export function crownQuest(parent){
    const sign=front.x*(target.z-p.z)-front.z*(target.x-p.x)>0?1:-1
    x=sign>0?innerWidth-63:63;y=innerHeight*.4
   }
-  button.style.left=x+'px';button.style.top=y+'px'
-  if(Math.hypot(p.x-target.x,p.z-target.z)<1.42){
-   burst(target.x,1,target.z,[0xffdb30,0xffec99,0xff8f3d],42)
-   foe.stun=2.6
-   hide();sound('up')
-   return true
-  }
+  if(!button.isConnected)$('tags').append(button)
+  button.style.left=Math.max(55,Math.min(innerWidth-55,x))+'px';button.style.top=y+'px'
+ }
+ function recover(){
+  if(!foe)return
+  const at=root.position
+  burst(at.x,1,at.z,[0xffdb30,0xffec99,0xff8f3d],42)
+  foe.stun=2.6
+  hide();sound('up')
  }
  hide()
- return {start,hide,update,follow(){if(foe)goal=root.position},cancel(){goal=null},get goal(){return goal},get foe(){return foe},get at(){return root.position}}
+ return {start,hide,update,recover,follow(){if(foe)goal=root.position},cancel(){goal=null},get goal(){return goal},get foe(){return foe},get at(){return root.position}}
 }

@@ -267,6 +267,7 @@ export function makeShops(street){
     shadow.position.set(x,.085,z)
     shadow.rotation.z=yaw
     street.add(shadow)
+    if(!door)model.userData.lampSide=shadow.userData.lampSide=side
     return model
   }
   for(const place of places.filter(p=>p.model)){

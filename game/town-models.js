@@ -51,6 +51,7 @@ function load(id){
         fit.userData.sharedTownModel=true
         scene.traverse(o=>{
           if(!o.isMesh)return
+          if(spec.street)o.userData.streetExterior=true
           const m=o.material
           if(m.map){
             m.map.anisotropy=4

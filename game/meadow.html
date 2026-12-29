@@ -16,8 +16,8 @@ html.arriving.ready::after{opacity:0}
 body{margin:0;background:#b5e7ff url(assets/sky.png) center top/100% 40vh no-repeat;font:600 14px system-ui;color:#234638;overflow:hidden}
 canvas{display:block;touch-action:none;cursor:grab}
 canvas.dragging{cursor:grabbing}
-button,#status,#dizzy{background:#fffdf2f5;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724;border:2px solid white;border-radius:24px;padding:10px 16px}
-#status,#dizzy{position:fixed}
+button,#dizzy{background:#fffdf2f5;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724;border:2px solid white;border-radius:24px;padding:10px 16px}
+#dizzy{position:fixed}
 .tools{position:fixed;top:20px;right:22px;display:flex;gap:10px;align-items:center}
 .tools button{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:44px;color:inherit;font:inherit;cursor:pointer;transition:transform .15s,background .15s}
 .tools button:hover{background:#fff3ae;transform:translateY(-2px)}
@@ -27,7 +27,6 @@ button,#status,#dizzy{background:#fffdf2f5;box-shadow:0 3px 0 #53422230,0 5px 15
 #KeyR{position:absolute;bottom:-4px;right:-5px;width:16px;height:16px;background:#ffdc68;border:2px solid white;box-shadow:0 2px 2px #77532744;border-radius:7px;font:800 11px system-ui;color:#664119}
 @media(prefers-reduced-motion:reduce){.tools button{transition:none}}
 
-#status{top:45%;left:50%;transform:translateX(-50%)}
 aside{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));right:22px;display:flex;align-items:center;gap:10px}
 aside button{position:relative;display:grid;place-items:center;box-sizing:border-box;width:46px;height:46px;padding:0;cursor:pointer;color:inherit}
 #guide{background:#fffdf2f5;border:2px solid white;box-shadow:0 3px 0 #53422230,0 5px 15px #33492724}
@@ -108,11 +107,17 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
 <link rel="stylesheet" href="outing.css?v=27">
 <link rel="stylesheet" href="festival.css?v=27">
 <link rel="stylesheet" href="view-controls.css?v=1">
+<link rel="stylesheet" href="fair/fair.css">
+<link rel="stylesheet" href="fair/table.css">
+<link rel="stylesheet" href="arrival.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./bows.js":"./bows.js?v=27","./world.js":"./world.js?v=27","./town-icons.js":"./town-icons.js?v=27","./outing-book.js":"./outing-book.js?v=27","./outfit.js":"./outfit.js?v=27",
   "./wardrobe.mjs":"./wardrobe.mjs?v=27",
   "./eyewear.js":"./eyewear.js?v=27","./sound.js":"./sound.js?v=27","./wild-fishing.js?v=1":"./wild-fishing.js?v=27"}}</script>
 <canvas aria-label="草坪。按住鼠标拖动环视，松开停住，方向键或 WASD 按画面方向移动"></canvas>
-<div id="status" aria-label="小牙正在去草坪的路上">草坪…</div>
+<div id="status" class="arrival" data-sky="meadow" role="status" aria-label="正在前往草坪与风铃山">
+ <div class="arrival-badge"><img src="manor/xiaoya.png" width="256" height="256" alt=""></div>
+ <strong>草坪与风铃山</strong><progress aria-label="场景加载进度" max="3"></progress>
+</div>
 <button id="hike" title="山野散步图 (M)" aria-label="打开山野散步图或停步" aria-keyshortcuts="M" aria-haspopup="dialog">
   <svg width="32" height="30" viewBox="0 0 34 32" fill="none" stroke="#79572e" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
     <circle cx="25" cy="8" r="5.4" fill="#ffd34b"/>
@@ -205,6 +210,7 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
   <div class="track"><div id="fill"></div></div>
 </div>
 <section id="studio" hidden aria-label="拍摄模式">
+  <button id="field-book" type="button" title="寻蝶相册 (B)" aria-label="寻蝶相册" aria-keyshortcuts="B" aria-haspopup="dialog"></button>
   <div class="studio-head">
     <button id="leave" aria-label="退出拍摄" title="退出拍摄 (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     <span id="shoot-hint" title="单指或鼠标上下左右拖动取景，双指或滚轮缩放" aria-label="拖动环绕，双指或滚轮缩放">
@@ -232,12 +238,15 @@ kbd.down{transform:translateY(2px);background:#ffdb59;box-shadow:0 1px #d2932a}
   </div>
   <output id="notice" hidden></output>
 </section>
+<dialog id="butterflies" aria-label="寻蝶相册"></dialog>
 <dialog id="review" aria-label="拍摄预览">
   <img hidden alt="小牙照片预览"><video hidden playsinline controls muted></video>
   <div class="review-actions">
+    <button id="keep-shot" hidden></button>
     <button id="again" aria-label="继续拍摄" title="继续拍摄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a9 9 0 1 1 0 8M4 3v6h6"/></svg>重拍</button>
     <a id="save-shot" aria-label="保存照片" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M3 16v5h18v-5"/></svg>保存</a>
   </div>
+  <div id="keep-hint" role="status" hidden></div>
 </dialog>
 <script>
 if(new URLSearchParams(location.search).get('from')==='manor'){
@@ -248,5 +257,8 @@ if(new URLSearchParams(location.search).get('from')==='manor'){
   home.onclick=()=>location.href='manor.html?from=wild'
 }
 </script>
-<script type="module" src="game.js?v=27"></script>
+<script type="module">
+import {startScene} from './startup.js'
+startScene(()=>import('./game.js?v=27'),'山野','#status')
+</script>
 </html>

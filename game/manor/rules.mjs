@@ -14,7 +14,31 @@ export const products={
  jam:{name:'草莓果酱',cost:{berry:2,carrot:1},time:25,value:48,buff:'技能恢复更快'},
  soda:{name:'玉米汽水',cost:{corn:2,wheat:1},time:22,value:36,buff:'开局大招充满'}
 }
-export const goods={...crops,...products}
+export const goods={...crops,...products,egg:{name:'鲜鸡蛋',value:9}}
+// The cart pays straight away. Air freight can be filled one crate at a
+// time and brings back permanent scenery on each route's first visit.
+export const flights=[
+ {name:'麦穗街',place:'花灯小径',icon:'lantern',seconds:18,boxes:{carrot:2,bread:1},coin:54,wood:5},
+ {name:'风铃湾',place:'彩旗栈桥',icon:'flags',seconds:28,boxes:{egg:2,corn:2,soda:1},coin:96,wood:7},
+ {name:'蜜桃谷',place:'桃花庭院',icon:'blossom',seconds:40,boxes:{jam:1,bread:1,egg:2},coin:134,wood:9}
+]
+export const flight=s=>flights[s.air.trips%flights.length]
+export function manifest(s){
+ return Object.entries(flight(s).boxes).map(([id,need])=>{
+  const packed=s.air.packed.includes(id),have=packed?need:Math.min(need,qty(s,id))
+  return {id,need,have,packed,missing:need-have}
+ })
+}
+export const henDelay=18000,feedCost={wheat:2},lay={egg:2}
+export const starLightCost={gem:2,wood:4}
+export const airfield=[-10.05,2.93],henhouse=[-2.22,7.78]
+export const skies={day:'晴昼',sunset:'晚霞',night:'星夜',auto:'自动'}
+export const weatherTypes={clear:'清风',rain:'细雨',snow:'初雪'}
+export function daylight(mode,date=new Date()){
+ if(mode!=='auto')return Object.hasOwn(skies,mode)?mode:'day'
+ const h=date.getHours()
+ return h<6||h>=20?'night':h>=17?'sunset':'day'
+}
 export const names=Object.fromEntries(Object.entries(goods).map(([k,g])=>[k,g.name]))
 Object.assign(names,{coin:'金币',wood:'木材',gem:'星晶'})
 export const buildings={
@@ -46,7 +70,8 @@ export const landPrice=i=>(i%5===0||i%5===4)?{coin:14,wood:1}:{}
 export const jobs=[
  ['绒绒','早餐篮',{wheat:3,carrot:2},34,3],['麦麦','新麦上市',{wheat:5},25,2],['梨梨','郊游午餐',{bread:1,carrot:2},48,4],
  ['绒绒','春日花市',{berry:3,corn:2},65,4],['麦麦','甜点拼盘',{jam:1,bread:1},90,6],['梨梨','河岸野餐',{soda:1,carrot:2},72,5],
- ['麦麦','金黄玉米',{corn:4},44,3],['绒绒','草莓派对',{berry:4},57,4],['梨梨','小镇集市',{bread:2,jam:1,soda:1},175,9]
+ ['麦麦','金黄玉米',{corn:4},44,3],['绒绒','草莓派对',{berry:4},57,4],['梨梨','小镇集市',{bread:2,jam:1,soda:1},175,9],
+ ['绒绒','蛋花汤',{egg:2,corn:1},35,3],['麦麦','麦香蛋卷',{egg:2,wheat:3},39,3],['梨梨','晨光拼盘',{egg:2,bread:1,berry:2},82,5]
 ]
 export const qty=(s,k)=>s.bag[k]||0
 export const occupied=s=>Object.keys(goods).reduce((a,k)=>a+qty(s,k),0)
@@ -71,9 +96,10 @@ export function fresh(t=Date.now()){
  plots[7]=newPlot('corn',t+18000)
  plots[8]=newPlot('carrot',t-500)
  plots[11]=newPlot('carrot',t+19000)
- return {bag:{coin:90,wood:6,gem:0},wellReady:0,xp:0,plots,build:{mill:at(1),workshop:at(4)},logs:trees.map(()=>0),
+ return {bag:{coin:90,wood:6,gem:0},wellReady:0,coopReady:0,air:{trips:0,packed:[],ready:0},trackingAir:false,sky:'day',weather:'clear',starLight:false,
+ xp:0,plots,build:{mill:at(1),workshop:at(4)},logs:trees.map(()=>0),
  jobs:[0,1,2],queue:[],selected:'wheat',hero:'dash',toy:'pop',owned:['pop'],harvest:0,cleared:0,runs:0,
- delivered:0,crafted:0,unlocked:0,record:[0,0,0],sound:true,seen:false,view:'third',v:1}
+ delivered:0,crafted:0,unlocked:0,record:[0,0,0],sound:true,quality:true,seen:false,view:'third',v:1}
 }
 export function restore(raw,t=Date.now()){
  let d
@@ -83,6 +109,15 @@ export function restore(raw,t=Date.now()){
  for(const k of Object.keys(names))s.bag[k]=count(d.bag[k])
  for(const k of ['xp','harvest','cleared','runs','delivered','crafted'])s[k]=count(d[k])
  s.wellReady=Math.min(t+wellDelay,count(d.wellReady,1e14))
+ s.coopReady=Math.min(t+henDelay,count(d.coopReady,1e14))
+ s.sky=pick(skies,d.sky,'day')
+ s.weather=pick(weatherTypes,d.weather,'clear')
+ s.air.trips=count(d.air?.trips)
+ s.trackingAir=d.trackingAir===true
+ s.starLight=d.starLight===true&&s.air.trips>=flights.length
+ const route=flight(s),ids=Object.keys(route.boxes)
+ if(Array.isArray(d.air?.packed))s.air.packed=ids.filter(id=>d.air.packed.includes(id))
+ if(s.air.packed.length===ids.length)s.air.ready=Math.min(t+route.seconds*1000,count(d.air?.ready,1e14))
  s.unlocked=count(d.unlocked,lands.length)
  s.record=s.record.map((_,i)=>count(d.record?.[i]))
  s.logs=trees.map((_,i)=>Math.min(t+55000,count(d.logs?.[i],1e14)))
@@ -106,6 +141,7 @@ export function restore(raw,t=Date.now()){
  s.owned=Object.keys(toys).filter(id=>id==='pop'||Array.isArray(d.owned)&&d.owned.includes(id))
  s.toy=s.owned.includes(d.toy)?d.toy:'pop'
  s.sound=d.sound!==false;s.seen=d.seen===true;s.view=d.view==='first'?'first':'third'
+ s.quality=d.quality!==false
  return s
 }
 export const lacking=(s,cost)=>Object.entries(cost).find(([k,n])=>qty(s,k)<n)
@@ -125,7 +161,10 @@ export function suggest(s){
  if(!s.cleared)return ['通关云朵牧场','portal',0,1]
  if(!level(s,'house'))return ['盖一间自己的小屋','house',0,1]
  if(!s.crafted)return ['在风车磨坊加工','mill',0,1]
+ if(!s.air.trips)return ['送出第一趟空运','air',s.air.packed.length,2]
  if(s.unlocked<3)return ['通关'+lands[s.unlocked].name,'portal',s.unlocked,3]
+ if(s.air.trips<flights.length)return ['点亮三处庄园风景','air',s.air.trips,flights.length]
+ if(!s.starLight)return ['挂起星晶灯','air',0,1]
  if(level(s,'house')<3)return ['升级奶油小屋','house',level(s,'house'),3]
  if(s.plots.some(p=>!p))return ['开垦整座庄园','soil',s.plots.filter(Boolean).length,20]
  return ['接一单新生意','cart',s.delivered%3,3]
@@ -233,6 +272,52 @@ export function takeFood(s,i,t=Date.now()){
  if(!q||t<q.ready)return fail('还在加工')
  const r=transact(s,{},{[q.id]:1},6,'加工完成')
  if(r.ok){s.queue.splice(i,1);s.crafted++}
+ return r
+}
+export function feed(s,t=Date.now()){
+ if(s.coopReady)return fail(s.coopReady<=t?'先收鸡蛋':'小鸡在吃麦子')
+ const r=transact(s,feedCost,{},1,'开饭啦')
+ if(r.ok)s.coopReady=t+henDelay
+ return r
+}
+export function collectEggs(s,t=Date.now()){
+ if(!s.coopReady||t<s.coopReady)return fail('还没有鸡蛋')
+ const r=transact(s,{},lay,5,'收蛋')
+ if(r.ok)s.coopReady=0
+ return r
+}
+export const readyToFly=s=>Object.keys(flight(s).boxes).every(id=>s.air.packed.includes(id))
+export function pack(s,id,unload=false){
+ const {air}=s,{boxes}=flight(s)
+ if(air.ready||!has(boxes,id))return fail('这趟不能改动')
+ if(air.packed.includes(id)!==unload)return fail(unload?'箱子是空的':'已经装好')
+ const cargo={[id]:boxes[id]}
+ const r=unload?transact(s,{},cargo,0,'取出'):transact(s,cargo,{},0,'装箱')
+ if(r.ok)air.packed=unload?air.packed.filter(k=>k!==id):air.packed.concat(id)
+ return r
+}
+export function dispatch(s,t=Date.now()){
+ if(s.air.ready)return fail('已经起飞')
+ if(!readyToFly(s))return fail('还有空箱')
+ s.air.ready=t+flight(s).seconds*1000
+ return success('出发去'+flight(s).name)
+}
+export function unloadFlight(s,t=Date.now()){
+ const {air}=s,{coin,wood,place}=flight(s)
+ if(!air.ready||t<air.ready)return fail('还没返航')
+ const xp=16+air.trips%flights.length*6
+ const r=transact(s,{},{coin,wood},xp,'空运抵达')
+ if(r.ok){
+  if(air.trips<flights.length)r.landmark=place
+  s.air={trips:air.trips+1,packed:[],ready:0}
+  s.trackingAir=false
+ }
+ return r
+}
+export function hangStars(s){
+ if(s.starLight||s.air.trips<flights.length)return fail('先走遍三条航线')
+ const r=transact(s,starLightCost,{},20,'星晶灯亮啦')
+ if(r.ok)s.starLight=true
  return r
 }
 export function obtain(s,id,mode){

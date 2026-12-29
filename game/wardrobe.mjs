@@ -57,3 +57,34 @@ export function purchase(id,wallet,book){
   wallet[item.on]=false
   return toggleWear(id,wallet,book)
 }
+
+// Outfit cards hold IDs only. Reading one can never unlock an item or
+// purchase a trial. A legacy wallet simply has three empty slots.
+export function lookAt(wallet,book,index){
+  if(!Number.isInteger(index)||index<0||index>2)return null
+  const ids=wallet.looks?.[index]
+  if(!Array.isArray(ids)||ids.length>4)return null
+  const slots=new Set()
+  for(const id of ids){
+    const item=article(id)
+    if(!item||!owns(item,wallet,book)||slots.has(item.slot))return null
+    slots.add(item.slot)
+  }
+  return [...ids]
+}
+export function saveLook(wallet,book,index){
+  if(!Number.isInteger(index)||index<0||index>2)return false
+  const looks=Array.from({length:3},(_,i)=>lookAt(wallet,book,i))
+  looks[index]=outfit(wallet,book)
+  wallet.looks=looks
+  return true
+}
+export function wearLook(wallet,book,index){
+  const ids=lookAt(wallet,book,index)
+  if(!ids)return false
+  for(const item of rack){
+    if(item.id==='star')book.star=ids.includes('star')
+    else if(owns(item,wallet,book))wallet[item.on]=ids.includes(item.id)
+  }
+  return true
+}

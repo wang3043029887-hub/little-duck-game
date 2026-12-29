@@ -3,6 +3,8 @@ import {clay,bloom,softShadow} from './town-clay.js'
 import {flavors,ribbonColors} from './town-life.mjs'
 import {townModel} from './town-models.js'
 import {flowerArrangement} from './town-flowers.js'
+import {topping,bakedLayers} from './town-confections.js'
+export {topping}
 
 const cream=0xfff4dc,gold=0xe7a745,mint=0x6aa993,oak=0xbe6a35
 const pi=Math.PI,half=pi/2,tau=pi*2
@@ -142,103 +144,8 @@ export function baking(flavor){
     light.material.opacity=.054+.117*Math.sin(Math.PI*t)
   }}
 }
-function strawberry(k){
-  k.lathe(0xeb473d,[[0,0],[.06,.006],[.112,.064],[.137,.157],[.118,.232],[.055,.267],[0,.272]],0,1,0,0,18)
-  for(let i=0;i<5;i++){
-    const a=i*tau/5
-    k.at(0,0,0,a).ball(0x54853c,0,.26,.056,.035,.017,.086,0,.31)
-  }
-  k.bar(0x4b8440,[0,.247,0],[.032,.31,0],.014)
-  for(let i=0;i<12;i++){
-    const a=i*2.39
-    const y=.065+i*.0135,r=.137-3.5*(y-.153)**2
-    k.ball(0xffd782,r*Math.cos(a),y,r*Math.sin(a),.008,.014,.008)
-  }
-}
-function blueberries(k){
-  for(const [x,y,z] of [[-.06,.085,.03],[.075,.084,.011],[-.013,.153,-.078]]){
-    k.bead(0x5158a2,x,y,z,.087)
-    k.ring(0x332f60,x,y+.082,z,.028,.009,half)
-    k.bead(0xada9e3,x-.047,y+.058,z+.044,.014)
-  }
-  k.ball(0x7ea140,.103,.122,-.09,.05,.024,.109,0,.35,-.67)
-}
-function dollop(k){
-  k.ball(cream,0,.057,0,.129,.061,.129)
-  for(let i=0;i<6;i++){
-    const a=i*tau/6
-    const p=k.at(0,0,0,a)
-    p.ball(cream,0,.088,.06,.064,.1,.07,-.43,.062)
-    p.ball(cream,.025,.153,.028,.042,.076,.053,-.465)
-  }
-  k.ball(cream,.027,.196,0,.035,.064,.034,-.631)
-}
-function chick(k){
-  k.ball(0xffc331,0,.089,0,.164,.115,.129)
-  k.ball(0xffc837,0,.24,0,.161,.152,.147)
-  k.ball(0xff861f,0,.206,.136,.076,.029,.047)
-  k.ball(0xffc332,-.024,.387,0,.031,.064,.023,.42)
-  for(const s of sides){
-    k.ball(0x40231f,s*.069,.253,.129,.016,.025,.014)
-    k.ball(0xff8a6a,s*.101,.217,.105,.021,.01,.011)
-    k.ball(0xffb31a,s*.146,.083,0,.036,.057,.081,s*.414)
-  }
-}
-export function topping(kind){
-  const k=clay()
-  if(kind===0)strawberry(k)
-  if(kind===1)blueberries(k)
-  if(kind===2)dollop(k)
-  if(kind===3)bloom(k.at(0,.042,0,0,-1.293),0,.142)
-  if(kind===4)chick(k)
-  if(kind===5){
-    for(let i=0;i<5;i++){
-      const p=k.at(0,0,0,tau*i/5)
-      for(const s of sides)p.ball(0xff9aab,s*.029,.04,.089,.046,.035,.071,s*.18,.06,s*.21)
-      p.bead(0xffdf7b,0,.079,.04,.015)
-    }
-    k.bead(0xffbc33,0,.056,0,.042)
-  }
-  if(kind===6){
-    k.lathe(0x64c3ba,[[0,.013],[.153,.013],[.141,.052],[.117,.089],[.112,.158],[.079,.204],[0,.22]],0,1,0,0,24)
-    k.ring(gold,0,.028,0,.144,.016,half)
-    k.ring(gold,0,.234,0,.034,.014)
-    k.ball(cream,-.058,.147,.09,.018,.033,.014,-.52)
-    k.bead(0xffec9c,.044,.104,.11,.024)
-  }
-  if(kind===7){
-    k.ball(0xff9657,-.019,.101,0,.151,.102,.094)
-    for(const s of sides){
-      k.ball(0xff6d42,.129,.1+s*.043,0,.084,.038,.03,s*.594)
-      k.bead(0x562d20,-.101,.114,.075*s,.017)
-      k.ball(0xffedac,.012,.109,.086*s,.023,.065,.018,.35)
-    }
-  }
-  return k.mesh()
-}
 export function cakeBase(flavor,layers=2,icingIndex=icingOf({flavor})){
-  const f=flavors[flavor],k=clay()
-  const {color:icing,edge}=creams[icingIndex]
-  const top=surfaceHeight(layers)
-  for(let i=0;i<layers;i++){
-    const bottom=.003+i*.322
-    k.lathe(f.sponge,[[0,bottom],[.933,bottom],[.991,bottom+.034],[1,bottom+.211],
-      [.977,bottom+.249],[.908,bottom+.272],[0,bottom+.272]],0,1,0,0,72)
-    if(i<layers-1){
-      k.cylinder(icing,0,bottom+.291,0,.984,.094)
-      k.ring(icing,0,bottom+.284,0,.974,.053,half)
-      k.ring(edge,0,bottom+.333,0,.984,.016,half)
-    }
-  }
-  k.lathe(icing,[[0,top-.18],[.948,top-.18],[1.024,top-.151],[1.041,top-.093],
-    [1.018,top-.031],[.936,top],[0,top]],0,1,0,0,72)
-  for(let i=0;i<20;i++){
-    const a=i*tau/20
-    const p=k.at(0,0,0,a)
-    p.ball(icing,0,top-.158,.974,.174,.081+(i%3)*.024,.072)
-    p.ball(icing,0,.025,1.007,.166,.043,.059)
-  }
-  return k.mesh()
+  return bakedLayers(flavors[flavor].sponge,creams[icingIndex],layers)
 }
 export function cake(gift){
   const group=new T.Group(),surface=new T.Group()

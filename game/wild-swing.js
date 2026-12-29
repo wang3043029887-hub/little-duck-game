@@ -1,6 +1,98 @@
 import * as T from 'three'
 import {sound} from './sound.js'
 import {pendulum} from './wild-play.mjs?v=1'
+import {carve,daisy,leaf,mould,tendril} from './wild-craft.js'
+
+const {PI,sin,cos}=Math
+const amber=0xd69653,cedar=0xb97649,bark=0x844e37,brass=0xd89b49,
+  rim=0xffd687,rope=0xf8d99b,green=0x658a4e
+
+function climbingFlowers(k,s){
+  // One vine runs up the front leg and over the crosspiece at each joint.
+  tendril(k,green,[[.045,2.23,.405],[-.085,2.46,.304],[.03,2.65,.245],
+    [.085,2.9,.175],[-.03,3.09,.145],[-.28,3.02,.161],[-.59,3.12,.058]].map(([x,y,z])=>[x*s,y,z]),.018)
+  for(const [x,y,z,a] of [[.082,2.26,.398,-.92],[-.14,2.48,.293,.94],[.068,2.58,.279,-2.22],
+    [-.092,2.72,.228,1.08],[.167,2.9,.162,-1.95],[.098,3.112,.112,-.8],
+    [-.136,3.134,.104,.76],[-.284,2.995,.164,1.95],[-.473,3.139,.077,.48],
+    [-.574,3.087,.101,1.91]]){
+    k.add(leaf,a>0?0x829f57:green,s*x,y,z,.082,.14,.089,0,.15,a*s)
+  }
+  daisy(k.at(s*.014,2.984,.206,s*.17,-.19,.25),.208)
+  daisy(k.at(s*-.327,3.055,.195,s*-.15,-.28,.4),.128,0xf49886,6)
+  daisy(k.at(s*.036,2.655,.279,0,.14),.102,0xf8ca71,6)
+}
+
+function buildSwing(frame,seat){
+  const fixed=carve(frame,'花藤木架'),moving=carve(seat,'双股吊绳与坐垫')
+  const beam=fixed.at(0,2.94,0,0,0,-PI/2)
+  beam.lathe(cedar,[[0,-1.545],[.114,-1.545],[.148,-1.49],[.148,1.49],[.114,1.545],[0,1.545]],0,1,0,0,26)
+  const loop=new T.TorusGeometry(.048,.014,6,16)
+  for(const s of [-1,1]){
+    const joint=fixed.at(s*1.23,0,0,s===1?0:PI)
+    for(const d of [-1,1]){
+      const leg=joint.at(0,1.39,d*.55,0,-d*.358)
+      leg.lathe(cedar,[[.136,-1.42],[.126,.57],[.114,1.63]],0,1,0,0,20)
+      leg.lathe(bark,[[0,-1.584],[.148,-1.584],[.166,-1.525],[.164,-1.36],
+        [.148,-1.29],[.139,-1.241],[.126,-1.23]],0,1,0,0,18)
+      leg.cylinder(brass,0,-1.296,0,.161,.039)
+      leg.cylinder(amber,0,-1.469,0,.172,.023)
+      const grain=[[-.069,-1.1],[-.083,-.79],[-.08,-.6],[-.057,-.29],[-.065,.04]]
+      const bend=grain.map(([x,y])=>[x,y,d*Math.sqrt((.13-.005*y)**2-x*x)])
+      tendril(leg,0xc48353,bend,.005,13,4)
+      tendril(leg,0xa76640,[[.035,.21,d*.123],[.028,.62,d*.123],[.02,.81,d*.125],[.041,1.1,d*.114]],.004,9,4)
+      leg.cylinder(bark,0,1.276,0,.128,.143)
+      for(const h of [1.225,1.321])leg.cylinder(amber,0,h,0,.132,.028)
+      // The cross pin goes through the brace into the outer face of each pole.
+      leg.cylinder(bark,.123,-.337,0,.082,.033,0,PI/2)
+      leg.bead(brass,.143,-.337,0,.043)
+    }
+    joint.cylinder(amber,0,1.07,0,.073,1.37,PI/2)
+    joint.cylinder(bark,.214,2.94,0,.16,.066,0,PI/2)
+    joint.cylinder(brass,.26,2.94,0,.157,.035,0,PI/2)
+    joint.cylinder(amber,.309,2.94,0,.127,.032,0,PI/2)
+    joint.cylinder(bark,.333,2.94,0,.053,.022,0,PI/2)
+    joint.bead(rim,.35,2.94,0,.03)
+    climbingFlowers(fixed.at(s*1.23,0,0),s)
+
+    // Closed collars rotate concentrically with the original pendulum. The
+    // short fork below each grip keeps the board from tipping fore and aft.
+    const u=s*.427
+    fixed.cylinder(bark,u,2.94,0,.159,.15,0,PI/2)
+    fixed.cylinder(brass,u,2.94,0,.17,.088,0,PI/2)
+    moving.add(loop,brass,u,2.218,0)
+    moving.cylinder(rope,u,1.231,0,.029,1.832)
+    const twist=[]
+    for(let i=0;i<=144;i++){
+      const a=i*PI*.25
+      twist.push([u+.03*cos(a),.346+1.792*i/144,.03*sin(a)])
+    }
+    tendril(moving,0xdfb273,twist,.006,144,5)
+    for(const h of [.319,2.139]){
+      moving.cylinder(bark,u,h,0,.044,.097)
+      for(const d of [-1,1])moving.cylinder(brass,u,h+d*.035,0,.047,.021)
+    }
+    for(const d of [-1,1]){
+      const x=s*.512,z=d*.254
+      moving.bar(rope,[u,.311,0],[x,.078,z],.022)
+      moving.bead(brass,x,.085,z,.031)
+      moving.add(loop,brass,x,.045,z,1,1,1,PI/2)
+      moving.cylinder(bark,x,.003,z,.069,.031)
+      moving.cylinder(brass,x,.018,z,.057,.021)
+      moving.cylinder(brass,x,-.148,z,.047,.053)
+      moving.cylinder(bark,s*.552,-.07,d*.413,.036,.019,PI/2)
+      moving.bead(brass,s*.552,-.07,d*.422,.025)
+    }
+  }
+  moving.box(amber,0,-.064,0,1.38,.144,.832,.059)
+  moving.box(bark,0,-.132,0,1.296,.062,.762,.031)
+  const soft=v=>Math.sign(v)*Math.abs(v)**.59
+  const cushion=mould(24,12,(x,y,z)=>[soft(x),soft(y),soft(z)])
+  moving.add(cushion,0xdb6d60,0,.037,0,.434,.049,.347)
+  moving.add(cushion,0xffdda9,0,.054,0,.444,.016,.354)
+  moving.add(cushion,0xf49580,0,.072,0,.434,.055,.344)
+  fixed.finish()
+  moving.finish()
+}
 
 export function makeSwing(scene,player,walks,ground,mixer,onKick){
   const frame=new T.Group(), pivot=new T.Group(), seat=new T.Group()
@@ -11,52 +103,8 @@ export function makeSwing(scene,player,walks,ground,mixer,onKick){
   seat.position.y=-2.41
   frame.add(pivot)
   pivot.add(seat)
-  const ball=new T.SphereGeometry(1,14,10)
-  const log=new T.CylinderGeometry(1,1,1,16)
-  const paints=new Map()
-  function part(parent,shape,c,x,y,z,w,h,d){
-    if(!paints.has(c))paints.set(c,new T.MeshStandardMaterial({color:c,roughness:.72}))
-    const m=new T.Mesh(shape,paints.get(c))
-    m.scale.set(w,h,d)
-    m.position.set(x,y,z)
-    m.castShadow=m.receiveShadow=true
-    parent.add(m)
-    return m
-  }
-  function flower(px,py,pz,size,c){
-    for(let i=0;i<5;i++){
-      const a=i*Math.PI*.4
-      part(frame,ball,c,px-size*.67*Math.sin(a),py+size*.67*Math.cos(a),pz,size*.41,size*.62,size*.31).rotation.z=a
-    }
-    part(frame,ball,0xffa823,px,py,pz+size*.25,size*.47,size*.47,size*.35)
-  }
-  const wood=0xbe703a, honey=0xffad50
-  for(const s of [-1,1]){
-    for(const d of [-1,1]){
-      part(frame,log,wood,s*1.23,1.39,d*.55,.127,3.38,.127).rotation.x=-d*.358
-      part(frame,ball,0x925033,s*1.23,.098,d*1.03,.165,.2,.19)
-      walks.block(x+s*1.23,z+d*1.03,.36)
-    }
-    part(frame,log,honey,s*1.23,1.07,0,.083,1.41,.083).rotation.x=Math.PI/2
-    part(frame,ball,0xd48a44,s*1.23,2.98,.01,.2,.23,.19)
-    part(frame,ball,0xfad083,s*1.52,2.94,0,.094,.145,.145)
-    part(frame,new T.TorusGeometry(.164,.04,10,24),0xf6b127,s*.427,2.92,0,1,1,1).rotation.y=Math.PI/2
-    part(seat,log,0xffd47c,s*.427,1.16,0,.032,2.23,.032)
-    for(const h of [.07,.152,.23,2.12,2.2])part(seat,ball,0xc07c36,s*.427,h,0,.058,.05,.058)
-    for(let i=0;i<7;i++){
-      const u=i*.17
-      part(frame,ball,i%2?0x639a32:0x94c943,s*(1.25-u*.57),3.1-.11*Math.sin(i),.137,.092,.164,.061).rotation.z=.96*s*(i%2?1:-1)
-    }
-    flower(1.27*s,2.99,.223,.175,0xfff9d6)
-    flower(.91*s,3.075,.207,.119,0xff8e89)
-    flower(1.23*s,2.71,.224,.088,0xffd249)
-  }
-  part(frame,log,wood,0,2.94,0,.146,3.04,.146).rotation.z=Math.PI/2
-  for(let i=-2;i<=2;i++){
-    const u=i*.19
-    part(seat,log,i%2?0xd98944:0xe89c50,0,-.048,u,.099,1.36,.099).rotation.z=Math.PI/2
-  }
-  part(seat,ball,0xff9174,0,.026,0,.6,.103,.42)
+  buildSwing(frame,seat)
+  for(const side of [-1,1])for(const d of [-1,1])walks.block(x+side*1.23,z+d*1.03,.36)
   const tracks=[]
   for(const side of ['L','R']){
     const sign=side==='L'?-1:1
@@ -128,5 +176,5 @@ export function makeSwing(scene,player,walks,ground,mixer,onKick){
   // Read-only samples for the face. The pendulum remains the only clock
   // for the seat and for the smile at the top of each forward arc.
   return {toggle,kick,reset,update,sit,pivot:frame.position,get active(){return active},panel,
-    get angle(){return model.angle},get speed(){return model.speed}}
+    get angle(){return model.angle},get speed(){return model.speed},get streak(){return kicks}}
 }

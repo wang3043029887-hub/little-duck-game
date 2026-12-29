@@ -1,3 +1,4 @@
+import {createAlbum} from './wild-album.js'
 // The sky is CSS behind a transparent WebGL canvas. Copy both layers in
 // the render callback, before WebGL clears its buffer. No desktop or mic.
 function makeFrame(source,sky,video){
@@ -26,6 +27,14 @@ export function createStudio(canvas,actions){
   sky.src='./assets/sky.png'
   let lastURL,noticeTimer,requestPhoto=false,processing=false,session=null
   let orbitStart=null,angle=0,restoreView=null
+  const album=createAlbum({
+    pause(){stopOrbit();actions.release()},
+    walk(id){
+      const blocked=actions.visit(id)
+      if(!blocked)toggle()
+      return blocked
+    }
+  })
   function notify(message){
     clearTimeout(noticeTimer)
     $('notice').hidden=false
@@ -71,7 +80,7 @@ export function createStudio(canvas,actions){
     actions.release()
     review.showModal()
   }
-  function present(blob,isVideo){
+  function present(blob,isVideo,butterfly=-1){
     processing=false
     if(!blob?.size){notify('未能生成画面，请再试一次');return}
     if(lastURL)URL.revokeObjectURL(lastURL)
@@ -87,6 +96,7 @@ export function createStudio(canvas,actions){
     link.setAttribute('aria-label',isVideo?'保存视频':'保存照片')
     link.title=link.getAttribute('aria-label')
     $('album').disabled=false
+    album.present(isVideo?-1:butterfly)
     reviewShot()
   }
   function snap(){
@@ -94,6 +104,7 @@ export function createStudio(canvas,actions){
     requestPhoto=processing=true
   }
   function setRecordUI(on){
+    album.recording(on)
     record.classList.toggle('live',on)
     record.querySelector('span').textContent=on?'停止':'录像'
     record.title=on?'停止录像 (V)':'录制游戏画面 (V)'
@@ -150,6 +161,8 @@ export function createStudio(canvas,actions){
   }
   function afterRender(skyHeight){
     if(panel.hidden)return
+    const butterfly=actions.focused()
+    album.update(butterfly)
     const pose=$('pose')
     pose.hidden=!actions.canFish()
     const label=actions.fishing()?'收竿 F':'钓鱼 F'
@@ -159,7 +172,7 @@ export function createStudio(canvas,actions){
       try{
         const {frame,draw}=makeFrame(canvas,sky,false)
         draw(skyHeight)
-        frame.toBlob(blob=>present(blob,false),'image/png')
+        frame.toBlob(blob=>present(blob,false,butterfly),'image/png')
       }catch{processing=false;notify('照片生成失败，请重试')}
     }
     if(!session || processing)return
@@ -185,13 +198,14 @@ export function createStudio(canvas,actions){
   review.onclose=()=>{video.pause();document.activeElement?.blur()}
   panel.addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur()})
   function key(e){
-    if(review.open)return true
+    if(review.open||album.open)return true
     if(e.ctrlKey||e.metaKey||e.altKey)return false
     if(e.code==='KeyC' || (!panel.hidden && e.code==='Escape')){
       if(!e.repeat)toggle()
       return true
     }
     if(panel.hidden)return false
+    if(e.code==='KeyB'&&!session&&!processing){if(!e.repeat)album.show();return true}
     if(e.code==='KeyP'||e.code==='KeyV'){
       if(!e.repeat)(e.code==='KeyP'?snap:toggleRecording)()
       return true

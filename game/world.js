@@ -1,21 +1,22 @@
+import {measuringScene} from './device-quality.mjs'
 import {sound} from './sound.js'
 import * as T from 'three'
 
-const key = 'little-duck-v1'
-function wallet(raw){
-  let state
-  try{state=JSON.parse(raw)}catch{}
-  if(!state||Array.isArray(state)||typeof state!=='object')state={}
-  if(!Number.isSafeInteger(state.coins)||state.coins<0)state.coins=1
-  if(!Array.isArray(state.found))state.found=[]
-  return state
-}
+import {walletKey as key,wallet} from './wallet.mjs'
+
 let raw
 try{raw=localStorage.getItem(key)}catch{}
 export const save=wallet(raw)
-export function persist(){
-  try{localStorage.setItem(key,JSON.stringify(save))}catch{}
-  document.querySelector('#balance').textContent = save.coins
+function balance(){
+  const counter=document.querySelector('#balance')
+  if(counter)counter.textContent=save.coins
+}
+export function persist(next=save){
+  try{if(!measuringScene)localStorage.setItem(key,JSON.stringify(next))}
+  catch{balance();return false}
+  if(next!==save)Object.assign(save,next)
+  balance()
+  return true
 }
 function refresh(raw){
   const next=wallet(raw)
@@ -50,8 +51,9 @@ export function glasses(model,color=0x46202b){
   return frames
 }
 
+const spots = [[.55,1],[1.23,-.4],[.52,-1.8],[-.5,-2.7],[-2,-3],[2.4,2],[3.8,2],[5.25,1],[6.85,-.25]]
+export const grassPicked=()=>spots.every((_,i)=>save.found.includes(i))
 export function placeCoins(scene,player){
-  const spots = [[.55,1],[1.23,-.4],[.52,-1.8],[-.5,-2.7],[-2,-3],[2.4,2],[3.8,2],[5.25,1],[6.85,-.25]]
   const active = []
   const face = new T.TextureLoader().load('assets/duck-coin.png')
   face.colorSpace = T.SRGBColorSpace

@@ -50,6 +50,7 @@ export function makeMeadowGate(plaza,model,view){
   plaza.add(group)
   model.traverse(o=>{
     if(!o.isMesh)return
+    o.userData.streetExterior=true
     o.material.roughness=.92
     o.material.emissiveMap=o.material.map
     o.material.emissive.set(0x685547)

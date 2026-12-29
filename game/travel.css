@@ -1,13 +1,13 @@
-.farm-trip {
+:is(.farm-trip,.hammer-trip) {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   color:#295c45; font-weight:800; background:linear-gradient(#fffef4,#ffecc6);
   border:2px solid #fffbe8; border-radius:26px; padding:4px 14px 4px 7px;
   box-shadow:0 3px #91512488,0 5px 12px #45240527; text-decoration:none;
   transition:background-color .15s, translate .15s; white-space:nowrap;
 }
-.farm-trip:hover {background:#ffe195}
-.farm-trip:active {translate:0 2px}
-.farm-trip:focus-visible {outline:3px solid #165942;outline-offset:2px}
+:is(.farm-trip,.hammer-trip):hover {background:#ffe195}
+:is(.farm-trip,.hammer-trip):active {translate:0 2px}
+:is(.farm-trip,.hammer-trip):focus-visible {outline:3px solid #165942;outline-offset:2px}
 body > .farm-trip {position:fixed;z-index:2;top:19px;left:20px}
 .in-menu > .farm-trip {left:91px}
 body:has(#loading,nav[hidden]) > .farm-trip {display:none}
@@ -32,4 +32,13 @@ body:has(#loading,nav[hidden]) > .farm-trip {display:none}
 }
 @media(max-width:315px) {
   .in-menu > .farm-trip {left:12px;top:70px}
+}
+
+#hammer-trip{position:fixed;left:234px;top:19px;height:44px;z-index:2;font:800 15px system-ui;cursor:pointer}
+.in-menu #hammer-trip{left:304px}
+body:is(.town-preview,.crafting,[data-fair]) #hammer-trip,
+body:has(#loading,nav[hidden],dialog[open],#shop:not([hidden]),#overlay:not([hidden])) #hammer-trip{display:none}
+@media(max-width:680px){
+  #hammer-trip,.in-menu #hammer-trip{left:116px;top:70px;height:39px;font-size:13px;padding:3px 11px 3px 6px;gap:4px}
+  #hammer-trip svg{width:27px;height:27px}
 }

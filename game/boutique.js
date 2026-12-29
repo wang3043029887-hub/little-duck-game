@@ -1,8 +1,9 @@
 import {icon} from './town-icons.js'
-import {save,persist} from './world.js'
+import {save,persist,grassPicked} from './world.js'
 import {sound} from './sound.js'
 import {article,isWorn,rails,purchase,toggleWear} from './wardrobe.mjs'
 import {createShowcase,caseLayout,columns,pitch,shelfHeight} from './boutique-case.js'
+import {createLooks} from './looks.js'
 
 const coin='<i class="shop-coin" aria-hidden="true"></i>'
 const featured=['bow','kitten','poppy','tabby','daisy','specs']
@@ -26,8 +27,14 @@ export function boutique(root,outfit,book,motion,meadowURL,room){
   const racks=Object.fromEntries(bays.map(id=>[id,root.querySelector('#'+id)]))
   const pages={store:0,closet:0},cabinets=new Map()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const looks=createLooks(root,book,()=>{
+    preview=null;render()
+    motion.react(true)
+    say('已换上搭配')
+  })
   let active='store',preview=null,hover=null,box,cabinet,items,visible
   const say=msg=>{root.querySelector('.boutique-status').textContent=msg}
+  const unsaved=()=>book.note('没有存下，金币和衣橱未变。请检查浏览器空间')
   const capacity=id=>columns*(id==='store'?Math.max(1,box.rows):box.closetRows)
   const total=id=>Math.ceil(items[id].length/capacity(id))
   const price=item=>coin+item.price
@@ -60,9 +67,10 @@ export function boutique(root,outfit,book,motion,meadowURL,room){
     trial.style.left=projectX(x,box.shelfDepth)+'px'
     trial.style.bottom=projectY(y,box.shelfDepth)+'px'
     const short=save.coins<item.price
-    buy.title=short?'还差'+(item.price-save.coins)+'金币，去草坪捡金币':'购买并戴上'+item.name+'，花费'+item.price+'金币'
+    const fish=grassPicked()
+    buy.title=short?'还差'+(item.price-save.coins)+'金币，'+(fish?'去池塘钓鱼赚金币':'去草坪捡金币'):'购买并戴上'+item.name+'，花费'+item.price+'金币'
     buy.setAttribute('aria-label',buy.title)
-    buy.innerHTML=short?icon('gate')+'草坪':price(item)+' 买'
+    buy.innerHTML=short?(fish?icon('rod')+'钓鱼':icon('gate')+'草坪'):price(item)+' 买'
   }
   function render(reveal){
     const focused=document.activeElement?.dataset.item
@@ -142,11 +150,13 @@ export function boutique(root,outfit,book,motion,meadowURL,room){
       say(preview?'试戴'+article(key).name:'已取消试戴')
       sound(preview?'on':'off')
       motion.react(!!preview)
-    }else if(toggleWear(key,save,book.data)){
+    }else{
+      const next={...save}
+      if(!toggleWear(key,next,book.data))return
+      if(key==='star'){if(!book.saveOutfit())return}
+      else if(!persist(next))return unsaved()
       preview=null
       const wearing=isWorn(article(key),save,book.data)
-      if(key==='star')book.saveOutfit()
-      else persist()
       sync()
       say((wearing?'已戴上':'已摘下')+article(key).name)
       sound(wearing?'on':'off')
@@ -219,9 +229,16 @@ export function boutique(root,outfit,book,motion,meadowURL,room){
   buy.onclick=e=>{
     const item=article(preview)
     if(!item)return
-    if(save.coins<item.price){location.href=meadowURL;return}
-    if(!purchase(item.id,save,book.data))return
-    persist()
+    if(save.coins<item.price){
+      const url=new URL(meadowURL,location.href)
+      if(grassPicked())url.searchParams.set('trip','fish')
+      url.searchParams.set('fitting',item.id)
+      location.href=url.href
+      return
+    }
+    const next={...save}
+    if(!purchase(item.id,next,book.data))return
+    if(!persist(next))return unsaved()
     active='closet'
     preview=null
     render(item.id)
@@ -270,9 +287,18 @@ export function boutique(root,outfit,book,motion,meadowURL,room){
   addEventListener('resize',resize)
   return {
     open(){active='store';preview=null;visible=null;pages.store=pages.closet=0;resize()},
-    refresh(){render(preview)},
+    tryOn(id){
+      if(!items.store.some(item=>item.id===id))return
+      preview=id;render(id)
+    },
+    refresh(){
+      if(preview&&!rails(save,book.data).store.some(item=>item.id===preview))preview=null
+      render(preview)
+      looks.refresh()
+    },
     update(dt){cabinet.update(dt)},
     close(){preview=null;hover=null;sync()},
-    key
+    get choosing(){return looks.open},
+    key(e){if(e.code==='KeyT')looks.show();else key(e)}
   }
 }

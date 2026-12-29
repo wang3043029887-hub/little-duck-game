@@ -3,6 +3,7 @@
 import json
 import sys
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -94,8 +95,10 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(status, expected)
         return reply
 
-    def enter(self, number=1, code=None, expected=200):
+    def enter(self, number=1, code=None, expected=200, *, game=None):
         body = {"op": "create", **identity(number)}
+        if game is not None:
+            body["game"] = game
         if code is not None:
             body.update(op="join", code=code)
         result = self.post(body, expected)
@@ -312,6 +315,159 @@ class RoomTests(unittest.TestCase):
         for player in players:
             self.assertEqual([e["data"] for e in snapshot["events"] if e["from"] == player["id"]],
                              list(range(8)))
+
+    def test_hammer_and_manor_isolation(self):
+        with patch.object(rooms.secrets, "randbelow", side_effect=[23, 23, 24]):
+            manor = self.enter()
+            host = self.enter(game="hammer")
+        self.assertEqual((manor["code"], host["code"]), ("000023", "000024"))
+        self.enter(2, host["code"], 404)
+        self.enter(2, manor["code"], 404, game="hammer")
+        self.enter(1, host["code"], 409, game="hammer")
+        for bad in (None, False, 2, [], {}, "", "Hammer", "other"):
+            self.post({"op": "create", "game": bad, **identity()}, 400)
+            self.post({"op": "join", "game": bad, "code": host["code"], **identity(2)}, 400)
+        for player, wrong, other in ((host, "manor", manor), (manor, "hammer", host)):
+            self.post(sync(player, game=wrong, world="wrong"), 404)
+            self.post({**leave(player), "game": wrong}, 404)
+            self.post(sync(player, token=other["token"]), 403)
+            self.post({**leave(player), "token": other["token"]}, 403)
+        guest = self.enter(2, host["code"], game="hammer")
+        self.enter(3, host["code"], 409, game="hammer")
+        for i in (2, 3, 4):
+            self.enter(i, manor["code"])
+        self.enter(5, manor["code"], 409)
+        self.post(sync(host, game="hammer", world={"boss": 1}))
+        self.assertEqual(self.post(sync(guest))["world"], {"boss": 1})
+        garden = self.post(sync(manor, world={"plots": []}))
+        self.assertEqual(len(garden["players"]), 4)
+        self.assertEqual(len(self.post(sync(host))["players"]), 2)
+        self.post({**leave(host), "game": "hammer"})
+        self.post(sync(guest, game="hammer"), 404)
+        self.assertEqual(self.post(sync(manor))["world"], {"plots": []})
+
+    def test_hammer_last_seat_and_recycled_code(self):
+        host = self.enter(game="hammer")
+        start = threading.Barrier(4, timeout=5)
+
+        def join(i):
+            start.wait()
+            return self.request(encode({"op": "join", "game": "hammer",
+                                        "code": host["code"], **identity(i)}))
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(join, range(2, 6)))
+        self.assertEqual(sorted(status for status, _ in results), [200, 409, 409, 409])
+        guest = next(reply for status, reply in results if status == 200)
+        snap = self.post(sync(host, world={"round": 1}, events=[{"kind": "play", "data": 1}]))
+        self.assertEqual([p["id"] for p in snap["players"]], [host["id"], guest["id"]])
+        self.post(leave(host))
+        with patch.object(rooms.secrets, "randbelow", return_value=int(host["code"])):
+            for game in (None, "hammer"):
+                new_host = self.enter(game=game)
+                self.assertEqual(new_host["code"], host["code"])
+                for old in (host, guest):
+                    self.post(sync(old), 403)
+                    self.post(leave(old), 403)
+                fresh = self.post(sync(new_host))
+                self.assertEqual((fresh["world"], fresh["events"], fresh["cursor"]), (None, [], 0))
+                self.assertEqual(len(fresh["players"]), 1)
+                self.post(leave(new_host))
+
+    def test_hammer_resume_expiry_and_reentry(self):
+        with patch.object(rooms, "time") as clock:
+            clock.monotonic.return_value = 0
+            host = self.enter(game="hammer")
+            code = host["code"]
+            guest = self.enter(2, code, game="hammer")
+            ready = {"kind": "ready", "data": 1, "from": host["id"]}
+            first = self.post(sync(guest, state={"x": 1}, events=[ready]))
+            self.assertEqual(first["events"][0]["from"], guest["id"])
+            clock.monotonic.return_value = 58
+            play = {"kind": "play", "data": 2}
+            self.post(sync(host, world={"hp": 4}, events=[play]))
+            clock.monotonic.return_value = 59
+            back = self.post(sync(guest, game="hammer", state={"x": 2}, after=first["cursor"]))
+            self.assertEqual(back["events"], [{**play, "seq": 2, "from": host["id"]}])
+            self.assertEqual(back["world"], {"hp": 4})
+            clock.monotonic.return_value = 60
+            self.assertEqual(self.post(sync(host))["players"][1]["state"], {"x": 2})
+            clock.monotonic.return_value = 118
+            self.post(sync(guest, world=None), 403)  # Failed updates cannot extend the lease.
+            self.assertEqual(len(self.post(sync(host))["players"]), 2)
+            clock.monotonic.return_value = 119
+            self.post(sync(guest), 403)
+            back = self.enter(2, code, game="hammer")
+            self.assertEqual(back["id"], guest["id"])
+            self.assertNotEqual(back["token"], guest["token"])
+            self.post(leave(guest), 403)
+            self.assertEqual(self.post({**leave(back), "game": "hammer"}), {"ok": True})
+            replacement = self.enter(3, code, game="hammer")
+            self.post(sync(back, game="hammer"), 403)
+            self.post(leave(back), 403)
+            self.assertEqual(self.post(sync(replacement))["players"][1]["id"], replacement["id"])
+            clock.monotonic.return_value = 178
+            self.post(sync(replacement), 404)
+            self.enter(4, code, 404, game="hammer")
+
+    def test_hammer_limits_and_authority(self):
+        with patch.object(rooms, "_MAX_ROOMS", 2):
+            self.enter()
+            host = self.enter(game="hammer")
+            self.enter(expected=429, game="hammer")
+            self.enter(expected=429)
+        guest = self.enter(2, host["code"], game="hammer")
+        state, world = "s" * 16381, "w" * 25597
+        event = {"kind": "skill", "data": "x" * 1022}
+        self.post(sync(host, state=state, world=world, events=[event]))
+        self.post(sync(host, state=state + "s"), 413)
+        self.post(sync(host, world=world + "w"), 413)
+        self.post(sync(host, events=[event, {"kind": "skill", "data": "x" * 1023}]), 413)
+        self.post(sync(host, events=[event] * 11), 400)
+        self.post(sync(guest, world={}, host=guest["id"], game="hammer"), 403)
+        snapshot = self.post(sync(guest, game="hammer"))
+        self.assertEqual(snapshot["world"], world)
+        self.assertEqual(snapshot["players"][0]["state"], state)
+        self.assertEqual(snapshot["cursor"], 1)
+        self.assertEqual(snapshot["events"][0]["from"], host["id"])
+
+    def test_rejected_headers_with_late_body(self):
+        # Separate TCP writes reproduced WinError 10053 on Windows. Require an
+        # actual JSON error for each response, with no retries or swallowed resets.
+        body = encode({"op": "create", "game": "hammer", **identity()})
+        mime = ("Content-Type", "application/json")
+        length = ("Content-Length", str(len(body)))
+        for headers, expected in (
+            ([mime, length, ("Origin", "null")], 403),
+            ([mime], 411), ([mime, length, length], 411),
+            ([mime, length, ("Transfer-Encoding", "chunked")], 411),
+            ([("Content-Type", "text/plain"), length], 415),
+            ([mime, ("Content-Length", "51201")], 413),
+        ):
+            with self.subTest(status=expected, headers=headers):
+                client = HTTPConnection(*self.server.server_address, timeout=2)
+                try:
+                    client.putrequest("POST", "/api/room")
+                    for name, value in headers:
+                        client.putheader(name, value)
+                    client.endheaders()
+                    time.sleep(0.005)
+                    client.send(body[:10])
+                    time.sleep(0.005)
+                    client.send(body[10:])
+                    response = client.getresponse()
+                    self.assertEqual(response.status, expected)
+                    self.assertEqual(response.getheader("Connection"), "close")
+                    self.assertEqual(response.headers.get_content_type(), "application/json")
+                    payload = response.read()
+                    self.assertEqual(len(payload), int(response.getheader("Content-Length")))
+                    message = json.loads(payload)
+                    self.assertEqual(set(message), {"error"})
+                    self.assertRegex(message["error"], "[一-龥]")
+                finally:
+                    client.close()
+        self.assertFalse(getattr(self.server, "_yaya_rooms", {}))
+        self.enter(game="hammer")
 
     def test_static_get_still_works(self):
         client = HTTPConnection(*self.server.server_address, timeout=4)

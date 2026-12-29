@@ -9,12 +9,11 @@ export function makeLane(group,shop,house){
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
   const batch=new Map()
   const block=new T.BoxGeometry(),round=new T.SphereGeometry(1,10,7),pot=new T.CylinderGeometry(1,.84,1,20)
-  function add(geo,color,x,y,z,w,h,d,yaw=0){
-    const key=geo.id+':'+color
-    if(!batch.has(key))batch.set(key,{geo,color,poses:[]})
+  function add(geo,color,x,y,z,w,h,d,yaw=0,pitch=0){
+    if(!batch.has(geo))batch.set(geo,[])
     const m=new T.Object3D()
-    m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.y=yaw;m.updateMatrix()
-    batch.get(key).poses.push(m.matrix)
+    m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(pitch,yaw,0);m.updateMatrix()
+    batch.get(geo).push([m.matrix,color])
   }
   const shade=document.createElement('canvas')
   shade.width=shade.height=64
@@ -23,11 +22,7 @@ export function makeLane(group,shop,house){
   brush.fillStyle=fade;brush.fillRect(0,0,64,64)
   const shadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false})
   const quad=new T.PlaneGeometry()
-  function shadeAt(x,z,w,h){
-    const m=new T.Mesh(quad,shadowMat)
-    m.position.set(x,.088,z);m.rotation.x=-Math.PI/2;m.scale.set(w,h,1)
-    group.add(m)
-  }
+  const shadeAt=(x,z,w,h)=>add(quad,0xffffff,x,.088,z,w,h,1,0,-Math.PI/2)
   for(const side of [-1,1]){
     for(let i=-3;i<=4;i++){
       const z=-i*6.8+(side===1?-1.8:0), boutique=i===0&&side===-1
@@ -114,10 +109,17 @@ export function makeLane(group,shop,house){
       }
     }
   }
-  for(const {geo,color,poses} of batch.values()){
-    const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color}),poses.length)
+  const shadeColor=new T.Color()
+  for(const [geo,poses] of batch){
+    const m=new T.InstancedMesh(geo,geo===quad?shadowMat:new T.MeshStandardMaterial(),poses.length)
+    m.userData.fixed=true
+    m.userData.foliage=geo===round
     m.userData.walkable=geo===block
-    poses.forEach((p,i)=>m.setMatrixAt(i,p));group.add(m)
+    poses.forEach(([p,color],i)=>{
+      m.setMatrixAt(i,p)
+      if(geo!==quad)m.setColorAt(i,shadeColor.set(color))
+    })
+    group.add(m)
   }
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1024
   const ctx=canvas.getContext('2d')
@@ -138,10 +140,10 @@ export function makeLane(group,shop,house){
   const map=new T.CanvasTexture(canvas)
   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8
   const material=new T.ShaderMaterial({
-    uniforms:{tile:{value:map}},
+    uniforms:{tile:{value:map},hour:{value:0}},
     vertexShader:`varying vec3 p;varying vec4 clip;
     void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=clip=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader:`uniform sampler2D tile;varying vec3 p;varying vec4 clip;
+    fragmentShader:`uniform sampler2D tile;uniform float hour;varying vec3 p;varying vec4 clip;
     void main(){
       vec2 q=p.xz/5.4;
       vec3 c=texture2D(tile,q).rgb;
@@ -151,11 +153,22 @@ export function makeLane(group,shop,house){
       vec3 base=pow(c,vec3(2.2))*vec3(.93,.84,.96);
       base+=vec3(1.,.52,.16)*glint*.085;
       base*=1.-.58*smoothstep(2.44,3.,side);
-      gl_FragColor=vec4(mix(base,vec3(.92,.51,.28),smoothstep(6.,46.,clip.w)*.55),1.);
+      vec3 haze=vec3(.92,.51,.28);
+      if(hour>0.){
+        float lamps=cos((p.z-.8)*.923+sign(p.x-2.2*sin(-p.z*.119))*1.);
+        float spill=smoothstep(.18,1.,lamps)*smoothstep(.65,3.3,side);
+        base=base*vec3(.44,.48,.79)+vec3(.22,.103,.036)*spill;
+        haze=vec3(.15,.108,.33);
+      }else if(hour<0.){
+        base*=vec3(1.19,1.34,1.33);
+        haze=vec3(.72,.93,.99);
+      }
+      gl_FragColor=vec4(mix(base,haze,smoothstep(6.,46.,clip.w)*.55),1.);
       #include <colorspace_fragment>
     }`})
   const floor=new T.Mesh(new T.PlaneGeometry(30,60),material)
   floor.userData.walkable=true
+  floor.name='street-floor'
   floor.rotation.x=-Math.PI/2;floor.position.z=-3;group.add(floor)
   return makeShops(group)
 }

@@ -4,9 +4,13 @@ import {draftKey,readDraft} from './town-drafts.mjs'
 import {createTable} from './town-table.js'
 import {icon,portrait} from './town-icons.js'
 import {places,flavors,blooms,ribbons,ribbonColors,neighbors,messages,
-  lifeKey,readLife,finishGift,deliver,cycleGift,giftName,maxBlooms} from './town-life.mjs'
+  lifeKey,readLife,finishGift,deliver,cycleGift,giftName,maxBlooms,wishes,favorite,memoryLine} from './town-life.mjs'
 import {sound} from './sound.js'
 import {unlocked,matChoices} from './outing.mjs'
+import {ownedSouvenirs,pairKey} from './souvenirs.mjs'
+import {trialKey} from './hammer/trials.mjs'
+import {readShelf,shelfKey,shelfIds} from './home-shelf.mjs'
+import {editShelf,shelfEntry} from './home-editor.js'
 
 const flavorIcons=['honey','berry','cocoa']
 const flowerIcons=['daisy','tulip','violet']
@@ -50,6 +54,10 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
   try{state=readLife(localStorage.getItem(lifeKey))}catch{}
   let cake=newCake(),flowers=newFlowers(),kind=0,mix=0,angle=0,baked=0
   let recipient=0,msg=0,giftType='cake',page=0,drag=null,failed=false
+  let request=null
+  let editor=null,display=null,homeItems=[]
+  const like='<span class="favorite">'+img('heart')+'</span>'
+  const clue=(key,i)=>request!=null&&wishes[request]?.[key]===i?like:''
   let cakeStage='mix',flowerStage='flowers',bench=null,cakeTools
   function persist(){
     if(!['bakery','florist'].includes(room))return
@@ -79,9 +87,20 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
   }
   addEventListener('pagehide',persist)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()})
-  function save(){
-    try{localStorage.setItem(lifeKey,JSON.stringify(state));failed=false}
-    catch{failed=true}
+  function save(change){
+    // Only publish a gift, letter or change of display after its complete
+    // next state has been written. A failed write leaves the editor intact.
+    const next=structuredClone(state)
+    if(!change(next))return false
+    try{
+      localStorage.setItem(lifeKey,JSON.stringify(next))
+      state=next;failed=false
+      return true
+    }catch{
+      failed=true
+      say('没有存下，请检查浏览器空间后重试')
+      return false
+    }
   }
   function say(text){
     const hint=field('.room-sub')
@@ -89,6 +108,11 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     hint.hidden=false
     hint.textContent=text
     tipUntil=performance.now()+2050
+  }
+  function clearTip(){
+    field('.room-sub').textContent=tip
+    field('.room-sub').hidden=!explain
+    tipUntil=0
   }
   function panel(title,description,tools='',actions='',card='',tabs=''){
     const focus=ui.contains(document.activeElement)?document.activeElement.dataset.action:null
@@ -118,9 +142,19 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     if(room==='bakery')bakery(cakeStage)
     if(room==='florist')florist(flowerStage)
     if(room==='post')post()
-    if(room==='home')home()
+    if(room==='home'){
+      const url=new URL(location.href)
+      const prize=url.searchParams.get('keepsake')
+      if(prize){
+        url.searchParams.delete('keepsake')
+        history.replaceState(history.state,'',url)
+      }
+      if(prize&&ownedSouvenirs().includes(prize))home(true,prize)
+      else home()
+    }
   }
   function leave(id){
+    editor=display=null
     bench?.abort()
     bench=null
     drag=null
@@ -138,7 +172,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     step=cakeStage=stage
     table.show(step,cake)
     if(step==='mix'){
-      const choices=flavors.map((f,i)=>pick('flavor-'+i,f.name,img(flavorIcons[i]),i===cake.flavor))
+      const choices=flavors.map((f,i)=>pick('flavor-'+i,f.name+(clue('flavor',i)?' · '+neighbors[request].name+'喜欢':''),img(flavorIcons[i])+clue('flavor',i),i===cake.flavor))
       panel('拌一碗甜甜的面糊','选口味，在碗里画圈或轻点搅拌',choices.join(''),
         '<div class="mix-track" role="progressbar" aria-label="搅拌进度" aria-valuemin="0" aria-valuemax="100"><i></i></div>'+
         main('stir','搅一搅'))
@@ -177,7 +211,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     step=flowerStage=stage
     table.show(step,flowers)
     if(step==='flowers'){
-      const choices=blooms.map((t,i)=>pick('stem-'+i,t,img(flowerIcons[i]),null))
+      const choices=blooms.map((t,i)=>pick('stem-'+i,t+(clue('stem',i)?' · '+neighbors[request].name+'喜欢':''),img(flowerIcons[i])+clue('stem',i),null))
       const n=flowers.stems.length
       panel('挑几枝喜欢的花',n===0?'轻点花朵，把第一枝插进花瓶':
         n===maxBlooms?'花瓶满啦，挑一条丝带吧':'瓶里有 '+n+' 枝花，还能再放 '+(maxBlooms-n)+' 枝',choices.join(''),
@@ -194,9 +228,8 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     bench?.abort()
     if(room==='bakery')cake.rotation=table.yaw
     const made=room==='bakery'?cake:flowers
-    if(!finishGift(state,made))return
+    if(!save(next=>finishGift(next,made))){persist();return}
     bench=null
-    save()
     book.earn(made.type)
     step='ready'
     persist()
@@ -217,17 +250,33 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
       flowerStage='flowers'
     }
   }
-  function home(){
-    step='home'
-    table.show('home',state)
-    const choices=button('cloth','换桌垫','trip')+
+  function home(editing=false,start){
+    const back=!!editor&&!editing
+    editor=display=drag=null
+    step=editing?'shelf':'home'
+    const owned=ownedSouvenirs()
+    let raw=null
+    try{raw=localStorage.getItem(shelfKey)}catch{}
+    const layout=readShelf(raw)
+    // Keep the original close tabletop framing for homes without a collection.
+    if(editing||owned.length||raw){
+      display=table.show('shelf',{state,owned,layout,editing})
+      homeItems=shelfIds.filter(id=>!layout[id].hidden&&(id==='cake'||id==='flowers'||owned.includes(id)))
+        .map(id=>({id,slot:layout[id].slot}))
+    }else table.show('home',state)
+    if(editing){
+      editor=editShelf({ui,display,state,owned,layout,panel,say,clearTip,home,start})
+      return
+    }
+    const choices=shelfEntry(owned.length)+button('cloth','换桌垫','trip')+
       (state.extras.some(g=>g.type==='cake')?button('next-cake','换蛋糕','secondary'):'')+
       (state.extras.some(g=>g.type==='flowers')?button('next-flowers','换花束','secondary'):'')+
       (state.letters.length?button('archive','回信 · '+state.letters.length,'trip',false,'<small>'+state.letters.length+'</small>'):'')
     const gifts=[state.cake,state.flowers].filter(Boolean)
-    const note=gifts.length?'桌上摆着你的'+gifts.map(giftName).join('和'):'做一份蛋糕，或带束花回来吧'
+    const note=(gifts.length?'家里有你的'+gifts.map(giftName).join('和'):'做一份蛋糕，或带束花回来吧')+' · 点收藏摆放'
     panel('欢迎回家',note,choices,go('bakery','做蛋糕')+go('florist','扎花束')+
       (gifts.length?main('go-post','去送礼'):''))
+    if(back)field('[data-action="shelf"]').focus({preventScroll:true})
   }
   function post(){
     step='post'
@@ -244,7 +293,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     const gift=state[giftType]
     table.show('letter',gift)
     const options=available.map(t=>pick('gift-'+t,giftName(state[t]),img(t==='cake'?'cake':'tulip'),giftType===t)).join('')
-    const who=neighbors.map((n,i)=>pick('who-'+i,n.name,portrait(i),i===recipient)).join('')
+    const who=neighbors.map((n,i)=>pick('who-'+i,n.name+(favorite(i,gift)?' · 喜欢这份礼物':''),portrait(i)+(favorite(i,gift)?like:''),i===recipient)).join('')
     const next=state.extras.some(g=>g.type===giftType)?button('next-'+giftType,'换一份','secondary'):''
     const letter='<div class="mail-card"><div class="address"><span>寄给 '+neighbors[recipient].name+'</span>'+
       portrait(recipient)+'</div><p>'+messages[msg]+'</p>'+button('message','换一句祝福','new-note')+
@@ -260,7 +309,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     const friend=neighbors[to]
     table.show('letter',gift)
     const card='<div class="mail-card reply"><div class="address"><span>亲爱的小牙</span>'+portrait(to)+
-      '</div><p>'+friend.note+'<br>'+friend[gift.type].replace('\n','<br>')+'</p><strong>'+friend.name+'　·　'+friend.place+'</strong></div>'
+      '</div><p>'+memoryLine({to,gift})+'<br>'+friend[gift.type].replace('\n','<br>')+'</p><strong>'+friend.name+'　·　'+friend.place+'</strong></div>'
     const arrows=state.letters.length>1?
       button('prev','上一封','secondary')+'<span>'+(page+1)+' / '+state.letters.length+'</span>'+button('next','下一封','secondary'):''
     const back=button('back',room==='home'?'放回信匣':'回到柜台','secondary')
@@ -271,6 +320,23 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     if(step==='letter'){if(room==='home')home();else post()}
     else leave()
   }
+  // Chrome may suppress the synthetic click immediately after a touch drag.
+  // Complete a single-finger tap on the original button exactly once instead.
+  let tap=null
+  ui.addEventListener('touchstart',e=>{
+    const b=e.target.closest('button')
+    tap=editor&&b&&!b.disabled&&e.touches.length===1?{b,t:e.touches[0]}:null
+  },{passive:true})
+  ui.addEventListener('touchcancel',()=>{tap=null})
+  ui.addEventListener('touchend',e=>{
+    const end=e.changedTouches[0],start=tap
+    tap=null
+    if(!editor||!start||e.touches.length||!e.cancelable||end.identifier!==start.t.identifier)return
+    e.preventDefault()
+    const {clientX:x,clientY:y}=end
+    if(Math.hypot(x-start.t.clientX,y-start.t.clientY)<12&&
+       start.b.contains(document.elementFromPoint(x,y)))start.b.click()
+  },{passive:false})
   ui.onclick=e=>{
     const b=e.target.closest('button')
     if(!b||b.disabled)return
@@ -278,18 +344,19 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     if(action==='help'){
       explain=!explain
       b.setAttribute('aria-pressed',explain)
-      tipUntil=0
-      field('.room-sub').textContent=tip
-      field('.room-sub').hidden=!explain
+      clearTip()
       return
     }
     if(step==='cake'&&bench.click(b))return
+    if(editor)return editor.click(action,value)
+    if(action==='shelf')return home(true)
     if(action==='exit')return leave()
     if(action==='go')return leave(value)
     if(action==='finish')return finish()
     if(action==='send'){
-      if(!deliver(state,giftType,recipient,msg))return post()
-      save()
+      if(!state[giftType])return post()
+      if(!save(next=>deliver(next,giftType,recipient,msg)))return
+      request=null
       book.earn('mail')
       sound('buy')
       reply(0,true)
@@ -316,8 +383,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     if(action==='ribbon'){flowers.ribbon=i;florist('tie')}
     if(action==='flowers')florist('flowers')
     if(action==='cloth'){
-      state.mat=(state.mat+1)%matChoices(book.data)
-      save()
+      if(!save(next=>{next.mat=(state.mat+1)%matChoices(book.data);return true}))return
       home()
       if(state.mat===3)say('蜂蜜格桌垫 · 来自小镇的礼物')
     }
@@ -326,8 +392,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     if(action==='message'){msg=(msg+1)%messages.length;post()}
     if(action==='archive')reply(0)
     if(action==='next' && value){
-      cycleGift(state,value)
-      save()
+      if(!save(next=>cycleGift(next,value)))return
       if(room==='home')home()
       else post()
     }
@@ -336,6 +401,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     if(action==='back')leaveOrBack()
   }
   function key(e){
+    if(editor)return editor.key(e)
     if(e.code==='Escape'){e.preventDefault();leaveOrBack();return}
     if(step==='cake')bench.key(e)
     if(e.metaKey||e.ctrlKey||e.altKey)return
@@ -350,6 +416,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
   }
   canvas.addEventListener('pointerdown',e=>{
     if(!room || !e.isPrimary || e.button!==0 || drag)return
+    if(editor)return editor.down(e)
     if(step==='cake'){
       canvas.setPointerCapture(e.pointerId)
       bench.down(e)
@@ -361,6 +428,7 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     canvas.setPointerCapture(e.pointerId)
   })
   canvas.addEventListener('pointermove',e=>{
+    if(editor)return editor.move(e)
     if(room&&step==='cake'){bench.move(e);return}
     if(!drag || drag.id!==e.pointerId)return
     const dx=e.clientX-drag.lastX
@@ -376,31 +444,34 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     }else if(['ready','tie'].includes(step))table.spin(dx*6/Math.min(innerWidth,innerHeight))
   })
   canvas.addEventListener('pointerup',e=>{
+    if(editor)return editor.up(e)
     if(room&&step==='cake'){bench.up(e);return}
     if(!drag || drag.id!==e.pointerId)return
     if(!drag.moved){
       if(step==='mix')progress(.25)
-      if(step==='home')table.react()
+      if(step==='home'){
+        const slot=display?.slotAt(e)
+        const item=display&&homeItems.find(item=>item.slot===slot)
+        if(item)home(true,item.id)
+        else table.react()
+      }
     }
     drag=null
   })
   canvas.addEventListener('pointerleave',()=>bench?.leave())
-  const release=e=>{if(e.pointerId===drag?.id)drag=null;bench?.abort(e)}
+  const release=e=>{if(e.pointerId===drag?.id)drag=null;bench?.abort(e);editor?.cancel(e)}
   canvas.addEventListener('pointercancel',release)
   canvas.addEventListener('lostpointercapture',release)
-  addEventListener('blur',()=>{drag=null;bench?.abort()})
+  addEventListener('blur',()=>{drag=null;bench?.abort();editor?.cancel()})
   addEventListener('storage',e=>{
-    if(e.key!==lifeKey)return
-    state=readLife(e.newValue)
-    if(room==='post')post()
-    if(room==='home')home()
+    if(e.key===lifeKey||e.key===null){
+      state=readLife(e.newValue)
+      if(room==='post')post()
+    }else if(![shelfKey,trialKey,pairKey].includes(e.key))return
+    if(room==='home'&&(step!=='letter'||e.key===lifeKey||e.key===null))home(!!editor,editor?.current)
   })
   function render(dt){
-    if(tipUntil && performance.now()>=tipUntil){
-      field('.room-sub').textContent=tip
-      field('.room-sub').hidden=!explain
-      tipUntil=0
-    }
+    if(tipUntil && performance.now()>=tipUntil)clearTip()
     if(step==='mix'){
       const goal=mix*tau*2
       angle=limitedMotion.matches?goal:Math.min(goal,angle+dt*10)
@@ -414,5 +485,10 @@ export function createWorkrooms(renderer,canvas,player,motion,onLeave,book){
     }
     table.render(dt)
   }
-  return {enter,render,key,get open(){return !!room}}
+  return {enter,render,key,leave,get open(){return !!room},get life(){return state},
+    prepareGift(i,type){
+      if(!neighbors[i])return
+      request=recipient=i
+      if(type)giftType=type
+    }}
 }

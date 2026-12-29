@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title Heya 2026.12.22.1
+title Heya 2026.12.29.2
 set "PYTHON=%~dp0runtime\python.exe"
 if exist "%PYTHON%" (
     "%PYTHON%" -I -B -X utf8 -u "%~dp0launch.py"  %*

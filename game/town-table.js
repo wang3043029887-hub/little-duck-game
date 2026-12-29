@@ -4,6 +4,7 @@ import {prepareRoom} from './town-models.js'
 import {mixing,baking,tea,bouquet,cake,mat} from './town-crafts.js'
 import {pipingBag} from './town-icing.js'
 import {pipePose,faceOf,wallPoint,wrap} from './cake-design.mjs'
+import {createDisplay} from './home-display.js'
 
 function release(node){
   if(node.userData.sharedTownModel)return
@@ -43,7 +44,7 @@ export function createTable(renderer,canvas,duck,motion){
   rimMark.renderOrder=40
   cursor.add(rimMark)
   cursor.visible=false
-  let overhead=false,bag,shadeIndex=-1,face='top'
+  let overhead=false,bag,shadeIndex=-1,face='top',display
   const localRay=new T.Ray(),inverse=new T.Matrix4()
   let last=null,room='',mode='',active,baseScale=1,elapsed=0,pulse,angle=0,turn=0
   function enter(id){
@@ -72,6 +73,7 @@ export function createTable(renderer,canvas,duck,motion){
     board.clear()
     pulse=null
     active=null
+    display=null
   }
   function leave(){
     clear()
@@ -111,6 +113,8 @@ export function createTable(renderer,canvas,duck,motion){
     }else if(type==='letter'){
       active=data?.type==='cake'?cake(data):{group:data?bouquet(data):tea()}
       baseScale=data?.type==='cake'?.812:.748
+    }else if(type==='shelf'){
+      display=createDisplay(board,camera,renderer,canvas,data,reduced)
     }else if(type==='home'){
       const cloth=add(mat(data.mat),0,.015,0)
       cloth.scale.set(2.92,1,1.04)
@@ -125,22 +129,24 @@ export function createTable(renderer,canvas,duck,motion){
       if(mode==='cake')active.group.add(cursor)
     }
     layout()
+    return display
   }
   function layout(){
     const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
     const narrow=aspect<1.04
-    const isHome=mode==='home',letter=mode==='letter'
+    const isHome=mode==='home'||mode==='shelf',letter=mode==='letter'
     const compact=canvas.clientHeight<590
     const side=mode==='cake'&&face!=='top'
     const sideRail=side&&(aspect>.8||canvas.clientHeight<530)
     const gutter=sideRail?(canvas.clientWidth<=700?68:104)/Math.max(1,canvas.clientWidth):0
     const sideWidth=sideRail?2.96/Math.max(.55,1-gutter):3.28
     const highView=overhead&&mode==='cake'
-    const height=side?Math.max(compact?3.69:3.31,sideWidth/aspect):
+    const elevation=display?(display.focused?.218:.173):mode==='cake'?(overhead?1.407:side?.136:.635):mode==='mix'?.458:mode==='bake'?.173:isHome?.24:.362
+    const frame=display?.frame(canvas.clientWidth,canvas.clientHeight,elevation)
+    const height=frame?frame.height:side?Math.max(compact?3.69:3.31,sideWidth/aspect):
       Math.max(compact?(highView?5.72:4.94):highView?4.59:4.43,(isHome?6.36:3.36)/aspect)
     const width=height*aspect
-    const elevation=mode==='cake'?(overhead?1.407:side?.136:.635):mode==='mix'?.458:mode==='bake'?.173:isHome?.24:.362
-    let aim=height*(narrow?(isHome?.081:.117):mode==='cake'?.116:compact?.11:.164)/Math.cos(elevation)
+    let aim=frame?frame.aim:height*(narrow?(isHome?.081:.117):mode==='cake'?.116:compact?.11:.164)/Math.cos(elevation)
     if(mode==='cake')aim=overhead?active.top-height*(compact?.104:narrow?.038:.071)/Math.cos(elevation):aim+(active.top-1.45)*.72
     if(side)aim=(active.top+active.bottom)*.5-height*(compact?.092:.052)
     camera.top=height/2
@@ -160,6 +166,11 @@ export function createTable(renderer,canvas,duck,motion){
     friend.visible=isHome || (!letter && width>4.89 && !overhead&&!side)
     friend.scale.setScalar(isHome?1.864:Math.min(1.746,width*.247))
     friend.position.set(isHome?-1.715:Math.max(-2.19,-width*.314),isHome?.025:.008,-.085)
+    if(display){
+      friend.visible=!display.focused
+      friend.scale.setScalar(1.63)
+      friend.position.set(-2.11,.047,.79)
+    }
     duck.rotation.y=isHome?-1.349:-1.151
     feet.rotation.y=duck.rotation.y
     board.visible=!letter || !narrow
@@ -170,6 +181,7 @@ export function createTable(renderer,canvas,duck,motion){
     elapsed+=dt
     layout()
     motion.update(dt)
+    display?.render(dt)
     if(active){
       if(mode==='mix')active.stir(angle)
       if(mode==='bake')active.rise(Math.min(1,elapsed/1.7))

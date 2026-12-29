@@ -1,0 +1,82 @@
+/* Keepsake page of the existing outing book. */
+#outing .book-foot[hidden],#outing .lamp-spread [hidden]{display:none}
+#outing [data-light]{position:absolute;right:1px;top:-5px;width:12px;height:12px;background:#d96045;border:2px solid #fff6e0;border-radius:50%}
+#outing .lamp-vitrine{position:relative;isolation:isolate;margin:14px 14px 14px 16px;min-height:315px;border-radius:47% 47% 17px 17px/32% 32% 17px 17px;
+ background:radial-gradient(ellipse at 50% 52%,#f8cc946e 0%,#f5b6a822 29%,transparent 52%),linear-gradient(175deg,#333961,#5f6084 48%,#b97f89 84%,#f0c09f);
+ box-shadow:0 0 0 2px #b38053,0 3px 0 2px #e5bf83,inset 0 0 36px #34203947;overflow:hidden}
+#outing .lamp-vitrine:before{content:"";position:absolute;inset:5px;border-radius:inherit;pointer-events:none;border:1px solid #ffe49b82;z-index:1}
+#outing .lamp-vitrine .lamp-sky,#outing .lamp-canvas,#outing .lamp-canvas canvas{width:100%;height:100%;position:absolute;inset:0}
+#outing .lamp-canvas{display:grid;place-items:center}
+#outing .lamp-canvas>svg{width:44%;height:auto;color:#69372d}
+#outing .lamp-canvas canvas{cursor:grab;outline-offset:-6px}
+#outing .lamp-canvas canvas:focus-visible{outline:3px solid #fff8ce;border-radius:47% 47% 17px 17px/32% 32% 17px 17px}
+#outing .lamp-canvas canvas:active{cursor:grabbing}
+#outing [data-turn]{background:#fff9e1e6;border-radius:50%;width:35px;height:35px;box-shadow:0 2px 0 #6d42516b;position:absolute;top:52%}
+#outing [data-turn="-1"]{left:11px}
+#outing [data-turn="1"]{right:11px}
+#outing [data-turn]:hover{background:#ffde8c}
+#outing .lamp-preview{position:absolute;right:12px;bottom:12px;color:#fffae6;background:#492d4e94;font-size:12px;letter-spacing:.14em;padding:4px 9px;border-radius:16px;pointer-events:none}
+#outing .lamp-shelf{padding:21px clamp(15px,2.4vw,33px);display:flex;gap:12px;flex-flow:column;justify-content:center}
+#outing .lamp-title{display:flex;align-items:center;justify-content:space-between}
+#outing .lamp-title h2{font-size:20px;letter-spacing:.08em;margin:0}
+#outing .lamp-title span{padding:4px 11px;display:flex;gap:4px;align-items:center;border-radius:18px;font-size:13px;background:#f7e7c5}
+#outing .lamp-pins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#outing [data-pin]{position:relative;display:grid;place-items:center;gap:2px;min-height:88px;padding:7px 4px;border-radius:17px;border:1.5px dashed #d9b685;background:#f8eedb;color:#885a39;font-size:14px}
+#outing [data-pin] i{display:flex;align-items:center;justify-content:center}
+#outing [data-pin] i svg{width:42px;height:42px}
+#outing [data-pin]:not(.lit):not([aria-pressed=true]) i{filter:saturate(.67);opacity:.73}
+#outing [data-pin].lit{background:#fff1c8;box-shadow:0 3px #f7dfab;border-style:solid;border-color:#ecc781}
+#outing [data-pin]:hover{background:#ffdfae}
+#outing [data-pin][aria-pressed=true]{border:2px solid #38806c;color:#205b50;background:#dcf1da;box-shadow:0 3px #95bea1}
+#outing [data-pin] b{position:absolute;top:5px;right:5px;color:#734532;width:17px;height:17px;display:grid;place-items:center;border-radius:50%}
+#outing [data-pin] b svg{width:15px;height:15px}
+#outing [data-pin].lit b{background:#458d70;color:#fff5d8}
+#outing [data-pin].lit b svg{stroke-width:3.5}
+#outing [data-pin].hanging:after{content:"";position:absolute;left:7px;top:0;width:10px;height:17px;background:#e97b58;clip-path:polygon(0 0,100% 0,100% 100%,50% 71%,0 100%)}
+#outing .lamp-choice{border-top:1px dashed #deb97d;display:flex;align-items:center;justify-content:space-between;padding:11px 0 0;gap:9px;min-height:57px}
+#outing .lamp-choice p{margin:0;color:#7c5033;line-height:1.55;font-size:14px;text-wrap:pretty}
+#outing [data-hang]{flex:none;padding:9px 15px;background:linear-gradient(#ffe299,#ffbd52);border-radius:22px;box-shadow:0 3px #c98d49;border:2px solid #fffdf1;min-width:90px}
+#outing [data-hang]:hover:enabled{background:#ffd371}
+#outing [data-hang]:disabled{background:#e2edd7;box-shadow:0 2px #b1c79c;color:#28674c}
+#outing .lamp-shelf .book-hint{font-size:12px;color:#8b6545;line-height:1.65}
+@media(max-width:800px){#outing [data-page]{padding:0 12px}}
+@media(max-width:650px){
+ #outing [data-page]{padding:0 1px;gap:2px;min-width:0;white-space:nowrap}
+ #outing .lamp-vitrine{height:clamp(183px,35dvh,330px);min-height:0;border-radius:20px 20px 13px 13px;margin:11px}
+ #outing .lamp-canvas canvas:focus-visible{border-radius:18px}
+ #outing .lamp-shelf{padding:2px 12px 13px;gap:8px}
+ #outing .lamp-title h2{font-size:17px}
+ #outing .lamp-title span{font-size:11px;padding:3px 9px}
+ #outing .lamp-pins{gap:8px}
+ #outing [data-pin]{font-size:12px;min-height:61px;padding:5px 1px 3px;border-radius:13px}
+ #outing [data-pin] i svg{width:32px;height:32px}
+ #outing [data-pin] b{right:2px;top:2px;width:14px;height:14px}
+ #outing [data-pin] b svg{height:13px;width:13px}
+ #outing .lamp-choice{min-height:45px;padding-top:7px}
+ #outing .lamp-choice p{font-size:12px}
+ #outing [data-hang]{font-size:13px;min-width:77px;padding:7px 10px}
+}
+@media(max-width:365px){
+ #outing [data-page]{gap:1px;font-size:11px}
+ #outing [data-page]>svg{height:16px;width:16px}
+ #outing .book-tabs{gap:2px;margin-inline:1px}
+ #outing [data-pin].hanging:after{left:4px}
+}
+@media(max-height:680px) and (max-width:650px){
+ #outing .lamp-vitrine{height:clamp(146px,31dvh,201px)}
+ #outing [data-pin]{min-height:52px;gap:0}
+ #outing [data-pin] i svg{width:28px;height:28px}
+}
+@media(max-height:500px) and (min-width:651px){
+ #outing .lamp-vitrine{min-height:202px;margin:9px}
+ #outing .lamp-shelf{padding:6px 14px 9px;gap:6px}
+ #outing .lamp-title h2{font-size:16px}
+ #outing .lamp-title span{font-size:12px;padding:2px 7px}
+ #outing .lamp-pins{gap:6px}
+ #outing [data-pin]{min-height:55px;padding:3px;font-size:12px;gap:0}
+ #outing [data-pin] i svg{width:30px;height:30px}
+ #outing .lamp-choice{min-height:42px;padding-top:5px}
+ #outing .lamp-choice p{font-size:12px}
+ #outing [data-hang]{font-size:12px;padding:7px 11px;min-width:73px}
+ #outing [data-page]{padding:0 6px;font-size:12px}
+}

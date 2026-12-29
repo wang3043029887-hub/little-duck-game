@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {clay} from '../town-clay.js'
-import {trees,lots,portal,wagon,well,fieldPos,wild} from './rules.mjs'
+import {trees,lots,portal,wagon,well,fieldPos,wild,henhouse} from './rules.mjs'
 import {propModel} from './farm-art.js'
 import {portalModel} from './party-art.js'
 const {PI,sin,cos}=Math
@@ -53,13 +53,9 @@ export function shade(parent,x,z,w,h,y=.014){
 }
 export function sky(scene){
  const g=new T.SphereGeometry(160,40,25)
- const pos=g.attributes.position,shade=[]
- for(let i=0;i<pos.count;i++){
-  const c=new T.Color(0xfff9da).lerp(new T.Color(0x7edafa),Math.min(1,Math.max(0,pos.getY(i)/45)))
-  c.lerp(new T.Color(0x4b9ee8),Math.max(0,pos.getY(i)-30)/130)
-  shade.push(c.r,c.g,c.b)
- }
- g.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+ const pos=g.attributes.position
+ const color=new T.BufferAttribute(new Float32Array(pos.count*3),3)
+ g.setAttribute('color',color)
  const dome=new T.Mesh(g,new T.MeshBasicMaterial({side:T.BackSide,vertexColors:true,fog:false}))
  scene.add(dome)
  const skyClouds=fill(scene,ballGeo,false,new T.MeshBasicMaterial({fog:false}))
@@ -68,7 +64,41 @@ export function sky(scene){
   for(let j=-2;j<=2;j++)skyClouds.put(0xfffdf4,d*sin(a)+cos(a)*j*2.5,y+r(),d*cos(a)-sin(a)*j*2.5,3.8,1.35+(2-Math.abs(j))*1.1,3.8)
  }
  const clouds=skyClouds.finish()
- return (time,cam)=>{clouds.rotation.y=time*.0024;dome.position.copy(cam.position)}
+ const points=[],rng=generator(602)
+ for(let j=0;j<460;j++){
+  const angle=rng()*TAU,h=rng()*1.45+.074,d=123*cos(h)
+  points.push(sin(angle)*d,123*sin(h),cos(angle)*d)
+ }
+ const stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3)),
+  new T.PointsMaterial({color:0xfff7dc,size:.38,fog:false,depthWrite:false}))
+ scene.add(stars)
+ let last
+ const palettes={
+  day:[0xfff9da,0x7edafa,0x4b9ee8,0xffffff],
+  sunset:[0xffd489,0xf1999b,0x6964c8,0xffc680],
+  night:[0x7962ac,0x273978,0x101c48,0x5c5c97]
+ }
+ return (time,cam,mode='day',weather='clear')=>{
+  clouds.rotation.y=time*.0024;dome.position.copy(cam.position)
+  stars.position.copy(cam.position)
+  if(last===mode+weather)return
+  last=mode+weather
+  const [low,mid,high,tint]=palettes[mode].map(v=>new T.Color(v)),c=new T.Color()
+  if(weather!=='clear'){
+   const night=mode==='night',rain=weather==='rain'
+   const cloud=new T.Color(night?0x3d4973:rain?0x91a9bd:0xbacee8)
+   low.lerp(new T.Color(night?0x535f96:rain?0xbed1dc:0xf4faff),.52)
+   mid.lerp(cloud,.69);high.lerp(cloud,.55);tint.lerp(cloud,.56)
+  }
+  for(let i=0;i<pos.count;i++){
+   c.copy(low).lerp(mid,Math.min(1,Math.max(0,pos.getY(i)/45)))
+   c.lerp(high,Math.max(0,pos.getY(i)-30)/130)
+   color.setXYZ(i,c.r,c.g,c.b)
+  }
+  color.needsUpdate=true
+  clouds.material.color.copy(tint)
+  stars.visible=mode==='night'&&weather==='clear'
+ }
 }
 function grassMap(){
  const rr=generator(498)
@@ -142,45 +172,121 @@ function island(parent){
   if(Math.abs(x)>19.25||Math.abs(z)>15.42)coast.put(pick([0x98eded,0xc4fcf4,0x4fcfd9]),x,-.576,z,.06+r()*.52,.008,.015+r()*.044)
  }
  const waves=coast.finish()
- return time=>{waves.position.x=.3*sin(time*.58);waves.position.z=.13*cos(time*.9)}
-}
-const green=[0x669f42,0x8bb940,0x5eb667,0xb0cb4e]
-export function sapling(index=0){
- const k=clay(),bark=0x985237
- k.bar(bark,[0,0,0],[0,1.85,.08],.19)
- k.bar(bark,[0,.8,0],[.57,1.59,0],.105)
- k.bar(bark,[0,1,0],[-.45,1.47,-.22],.119)
- for(let i=0;i<4;i++){const a=i*1.57;k.bar(bark,[0,.45,0],[cos(a)*.34,.05,sin(a)*.34],.085)}
- const color=index%3===2?[0xe56584,0xf99799,0xffbcab]:[0x438b46,0x71b740,0xadcf44]
- for(let i=0;i<7;i++)k.ball(color[i%2],cos(i*.9)*.7,1.95+.14*sin(i*3),sin(i*.9)*.71,.82,.7,.84)
- k.ball(color[1],0,2.55,0,1.2,1.09,1.18)
- k.ball(color[2],-.19,3.09,.12,.88,.62,.82)
- for(let i=0;i<17;i++){
-  const a=i*2.4,h=i%4
-  const radius=h===3?.88:1.32
-  const b=k.at(cos(a)*radius,1.85+h*.4,sin(a)*radius,-a)
-  b.ball(color[2],0,0,0,.135,.077,.23,.6)
-  if(i%2===0)b.ball(index%3===2?0xffe1ca:0xff8d37,.03,-.17,0,.142,.167,.142)
+ let previous
+ return (time,mode,weather)=>{
+  waves.position.x=.3*sin(time*.58);waves.position.z=.13*cos(time*.9)
+  if(previous!==mode+weather){
+   previous=mode+weather
+   mat.color.set(weather==='rain'?0xd6e6ef:weather==='snow'?0xe1f4ff:0xffffff)
+   sea.material.color.set(mode==='night'?0x315c91:mode==='sunset'?0x7dbfcb:0x68d7dc)
+   waves.material.color.set(mode==='night'?0x82a2d1:mode==='sunset'?0xffc3a8:0xffffff)
+  }
  }
- const result=k.mesh();result.castShadow=true;result.receiveShadow=true;return result
+}
+const green=[0x769d62,0x96b45c,0x6cac76,0xafc76f]
+// Keep the crown surfaces, stems and petals in the same mesh as the trunk so
+// gathering wood, camera fading and the winter topping still work as a unit.
+const crownGeo=new T.SphereGeometry(1,14,8),orangeGeo=new T.SphereGeometry(1,12,7)
+const petalGeo=new T.SphereGeometry(1,8,4)
+const leafGeo=petalGeo.clone()
+for(let i=0,p=leafGeo.attributes.position;i<p.count;i++){
+ // Fold the blade along its midrib, tapering the corners toward its tip.
+ const x=p.getX(i),y=p.getY(i)
+ p.setX(i,x*(1-.32*y))
+ p.setZ(i,p.getZ(i)*.69-.46*Math.abs(x)+.27*y*y)
+}
+const olive=[0x4e8957,0x68994d,0x7fac51,0x91b957,0xa9c767,0xc8db80]
+const sage=[0x46836a,0x5d9560,0x71a966,0x82b765,0x9ec971,0xc4df8d]
+const peach=[0xc96a80,0xe0808f,0xed9196,0xea9c93,0xf8aba5,0xffc2ab]
+function leafPair(k,tint,size=1){
+ const p=k.at(0,0,0,0,0,0,size)
+ for(const d of [-1,1]){
+  // The two blades meet at their base, lifted slightly towards the sun.
+  const blade=p.at(0,0,0,d*.28,.21,-d*(1.01+.17*d))
+  blade.add(leafGeo,tint,0,.098,0,.071,.127,.046)
+ }
+}
+function blossom(k,size){
+ const p=k.at(0,0,0,0,0,0,size)
+ for(let i=0;i<5;i++){
+  const petal=p.at(0,0,0,0,0,i*TAU/5)
+  petal.add(petalGeo,i%2?0xfff1d9:0xffdec9,0,.096,.017,.073,.108,.053,0,.24)
+ }
+ p.add(dotGeo,0xe89b4b,0,0,.054,.066,.066,.045)
+}
+function citrus(k,i){
+ const r=i%2?.162:.183
+ k.add(orangeGeo,i%2?0xf9a34d:0xf48b45,0,0,0,r,r*.95,r)
+ k.add(dotGeo,0xffdb84,-r*.39,r*.51,r*.71,.028,.044,.025,0,-.42,-.6)
+ k.add(dotGeo,0x61743c,0,r+.022,-.005,.025,.077,.024,0,-.24)
+ leafPair(k.at(0,r+.016,0),0xc2d879)
+}
+export function sapling(index=0){
+ const k=clay(),bark=0x955c3d,flower=index%3===2,c=[olive,sage,peach][index%3]
+ k.lathe(bark,[[.366,-.04],[.289,.138],[.206,.418],[.171,.88],[.218,1.31],[.185,1.82]],0,1,0,0,14)
+ for(let i=0;i<5;i++){
+  const limb=k.at(0,0,0,i*TAU/5+.13)
+  limb.add(orangeGeo,0x9d6443,0,.134,.245,.105,.257,.124,0,-.78)
+  limb.bar(bark,[0,.8+.07*(i%3),.06],[0,1.66,.84],.103)
+  leafPair(limb.at(0,.064,.41,0,-.06,i*.27-.54),i%2?0x83a74b:0x679759,1.32)
+ }
+ // Local +Z points out of the tree. Fruit and flowers are anchored to the
+ // actual radius of each lobe, including the narrower, staggered upper tier.
+ for(let tier=0;tier<2;tier++){
+  const n=tier?5:7
+  for(let i=0;i<n;i++){
+   const a=i*TAU/n+tier*.52,j=i+index*3
+   const y=(tier?2.55:1.97)+.095*sin(j*2.27)
+   const drift=.055*cos(j*3.1),radius=(tier?1.23:1.475)+drift
+   const lobe=k.at(0,y,0,a),height=.611+.053*cos(i*2.9)
+   lobe.add(crownGeo,c[tier*2+i%2],0,0,radius-.666,.69,height,.666)
+   function surface(x,y,tilt=0){
+    const u=x/.69,v=y/height
+    return lobe.at(x,y,radius-.666+.666*Math.sqrt(1-u*u-v*v),Math.asin(u),-Math.asin(v),tilt)
+   }
+   const dx=.065*sin(j*2),dy=tier?.12:-.053+.074*cos(j)
+   const front=surface(dx,dy,.21*sin(i*2.6))
+   if(flower){
+    blossom(front,i%2?1.05:.85)
+    if(i%2===0)blossom(surface(dx+.216,dy+.112,.31),.57)
+   }else if(!tier||i%2===0)citrus(front,j)
+   else blossom(front,.63)
+   leafPair(surface(-.263,.258,.36),c[tier*2+3],i%2?.82:1.03)
+  }
+ }
+ k.add(crownGeo,c[4],-.145,3.065,.111,.9,.603,.859)
+ k.add(crownGeo,c[3],.437,2.965,-.22,.645,.514,.62)
+ for(let i=0;i<4;i++){
+  const tip=k.at(-.145,3.065,.111,i*PI*.5).at(0,.485,.488,0,-.84,i*.31)
+  if(flower)blossom(tip,.75)
+  else leafPair(tip,c[5],1.05)
+ }
+ const result=k.mesh()
+ result.castShadow=true;result.receiveShadow=true
+ return result
 }
 function border(parent){
- const hills=fill(parent,ballGeo),garden=fill(parent,ballGeo,true),sprig=fill(parent,dotGeo)
+ // The submerged halves of all 200 distant hills are never visible.
+ const hills=fill(parent,new T.SphereGeometry(1,12,5,0,TAU,0,PI*.55)),garden=fill(parent,ballGeo,true),sprig=fill(parent,dotGeo)
  for(let i=0;i<70;i++){
   const a=i*2.399,d=31+r()*15,h=3+r()*13
-  hills.put(pick([0x5fbd9a,0x71c294,0x86ceaf,0x4eb5a9]),d*cos(a),-5,d*sin(a),6+r()*5,h+4,6+r()*5)
+  hills.put(pick([0x71b59c,0x85bb9f,0x9ec8a8,0x69aba5]),d*cos(a),-5,d*sin(a),6+r()*5,h+4,6+r()*5)
  }
  for(let i=0;i<130;i++){
   const a=i*2.41,d=r()*4+24,x=d*cos(a),z=d*sin(a)
   hills.put(pick(green),x,-.7,z,2.7,2+r()*4.5,2.7)
  }
  const smallTree=(x,z,h,c)=>{
+  const light=new T.Color(c).lerp(new T.Color(0xd9df99),.18)
+  const shadow=new T.Color(c).multiplyScalar(.81)
   garden.put(0x995f39,x,.65,z,.14,.89,.14)
-  garden.put(c,x,h*.6,z,h*.32,h*.49,h*.32)
-  garden.put(c,x-h*.18,h*.7,z+.24,h*.25,h*.33,h*.23)
-  garden.put(c,x+h*.18,h*.56,z+.14,h*.28,h*.35,h*.26)
+  garden.put(light,x,h*.729,z,h*.313,h*.388,h*.319,.16)
+  garden.put(c,x-h*.18,h*.541,z+.24,h*.26,h*.319,h*.233,.29)
+  garden.put(shadow,x+h*.18,h*.496,z+.14,h*.28,h*.343,h*.26,-.37)
  }
  function flowers(x,z){
+  // Move the whole tuft clear of the trough without advancing the layout RNG.
+  if(Math.abs(x-henhouse[0])<1.82&&Math.abs(z-henhouse[1])<1.34)x=henhouse[0]+(x<henhouse[0]?-1.99:1.99)
   for(let j=0;j<6;j++){
    const dx=x+r()*.75-.375,dz=z+r()*.72-.36
    const size=.55+r()*.68
@@ -197,7 +303,7 @@ function border(parent){
   const x=r()*37.2-18.6,z=r()*30.4-15.2
   if(Math.abs(x)<15.55&&Math.abs(z)<13.18)continue
   if((z>13.18&&Math.abs(x-1.5)<1.6)||(z< -9&&x< -14))continue
-  if(i%4===0&&z<6)smallTree(x,z,2.5+r()*3,pick([0x449854,0x82b638,0x84b638,0xf49e9a]))
+  if(i%4===0&&z<6)smallTree(x,z,2.5+r()*3,pick([0x5b996d,0x8daf5c,0x87ac5d,0xe69594]))
   else if(i%3===0)garden.put(pick(green),x,.18,z,.42+r()*.5,.5+r()*.32,.56+r()*.37)
   else flowers(x,z)
  }
@@ -252,9 +358,24 @@ export function farmLand(parent){
  for(const s of [-1,1])gate.box(0xffecad,-.46,1.73+s*.1,.133,.39,.085,.056,.025,-s*.5)
  const trail=setAt(parent,gate.mesh(),...wild,0,.8)
  const fencing=propModel('fence')
- for(let i=0;i<15;i++)setAt(parent,fencing.clone(),-13+i*2,-13.56)
- for(let i=0;i<10;i++)setAt(parent,fencing.clone(),-17.25,-7.7+i*2,0,PI/2)
- for(const [x,z,y] of [[-6,4.32,0],[1.75,4.32,0],[-5.8,-4.36,0],[-3.8,-4.36,0],[1.74,-4.36,0],[12.6,2.2,PI/2],[12.6,.2,PI/2],[12.6,-1.8,PI/2]])setAt(parent,fencing.clone(),x,z,0,y,.96)
+ // Cull the street, field and perimeter separately at close zoom. Preserve
+ // the model's offset from its pivot when building the instance matrices.
+ function fenceLine(spots,size=1){
+  for(const panel of fencing.children){
+   panel.updateMatrix()
+   const batch=new T.InstancedMesh(panel.geometry,panel.material,spots.length)
+   batch.castShadow=panel.castShadow;batch.receiveShadow=panel.receiveShadow
+   spots.forEach(([x,z,yaw=0],i)=>{
+    q.setFromEuler(e.set(0,yaw,0))
+    batch.setMatrixAt(i,m4.compose(v.set(x,0,z),q,scale.setScalar(size)).multiply(panel.matrix))
+   })
+   parent.add(batch)
+  }
+ }
+ for(let j=0;j<3;j++)fenceLine(Array.from({length:5},(_,i)=>[-13+i*2+j*10,-13.56]))
+ for(let j=0;j<2;j++)fenceLine(Array.from({length:5},(_,i)=>[-17.25,-7.7+i*2+j*10,PI/2]))
+ fenceLine([[-6,4.32],[1.75,4.32],[-5.8,-4.36],[-3.8,-4.36],[1.74,-4.36]],.96)
+ fenceLine([[12.6,2.2,PI/2],[12.6,.2,PI/2],[12.6,-1.8,PI/2]],.96)
  const deck=clay()
  for(let i=0;i<12;i++)deck.box(i%2?0xcc8549:0xd59852,1.55,.01,14.2+i*.36,2.66,.15,.345,.036)
  for(let s of [-1,1])for(let z of [14.4,16.15,18]){
@@ -265,9 +386,10 @@ export function farmLand(parent){
  const motes=fill(parent,dotGeo,false,new T.MeshBasicMaterial())
  for(let i=0;i<65;i++)motes.put(pick([0xfff184,0xfffdf9]),r()*30-15,r()*2.4+.4,r()*19-10,.021,.024,.021)
  const float=motes.finish()
- return {shrub,cart,arch,spring,trail,crate,animate(time){
+ return {shrub,cart,arch,spring,trail,crate,animate(time,mode,weather){
   for(const k of spin)k.rotation.z=time*.43
   float.position.set(.6*cos(time*.33),.19*sin(time*1.9),sin(time*.59))
-  waves(time)
+  float.visible=weather==='clear'
+  waves(time,mode,weather)
  }}
 }

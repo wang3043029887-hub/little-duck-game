@@ -78,6 +78,8 @@
   box-shadow:0 2px 2px #6729184d;font-size:.92em
 }
 .ingredients>i{width:2px;height:3em;background:#96502f66;border-right:1px solid #fff5d9}
+#workroom .ingredient .favorite{position:absolute;left:-4px;top:-5px;display:grid;place-items:center;background:#fffef1;border-radius:50%;box-shadow:0 1px 2px #81422745;width:21px;height:21px;pointer-events:none}
+#workroom .ingredient .favorite svg{width:17px;height:17px;color:#bb3453;fill:#f77982}
 .ingredients>span{padding:.44em .81em;border-radius:18px;color:var(--ink);background:#ffedca}
 .mix-track{width:clamp(98px,14vw,193px);height:1.13em;border-radius:32px;overflow:hidden;
   background:#ad6445;border:3px solid #fff2cd;box-shadow:inset 0 2px 3px #74271294,0 2px #8f4e32}
@@ -169,4 +171,85 @@
 }
 @media(max-height:575px) and (min-width:741px){
   #workroom[data-step=cake][data-cake-mode=things] .ingredients:has(button:nth-child(6)) .ingredient{font-size:11px;padding:.24em .45em}
+}
+/* Home collection. Give the five real miniatures their own row, never put
+   a label over a model. The three controls at the window are separate from it. */
+#workroom [data-action=shelf]{
+  color:#fff8e0;background:linear-gradient(#438768,#246f5a);border-color:#fff0b5;
+  padding:.58em .78em;box-shadow:0 3px #294d3b,0 6px 9px #66382236
+}
+#workroom [data-action=shelf] svg{color:#693a23}
+#workroom [data-action=shelf] small{font-size:.83em;letter-spacing:.05em;color:#fff5c9}
+#workroom[data-step=shelf]{
+  --tile:clamp(46px,min(15.75vw,9vh),79px);
+  --tool:clamp(40px,min(11.9vw,6.55vh),55px);
+  --space:clamp(4px,1.72vw,12px)
+}
+#workroom[data-step=shelf] button,#workroom [data-action=shelf]{touch-action:manipulation}
+#workroom[data-step=shelf] button>*{pointer-events:none}
+@media(hover:none){
+  #workroom[data-step=shelf] button:hover:not(:disabled){transform:none}
+}
+body.crafting:has(#workroom[data-step=shelf])>canvas{cursor:grab}
+body.crafting:has(#workroom[data-step=shelf])>canvas:active{cursor:grabbing}
+#workroom[data-step=shelf] .room-title{padding:0;gap:7px;background:none;box-shadow:none;left:50%}
+#workroom[data-step=shelf] .room-title button{width:42px;height:42px;padding:0}
+#workroom[data-step=shelf] .room-title svg{width:25px;height:25px}
+#workroom[data-step=shelf] .work-menu{bottom:clamp(12px,2.8vh,30px);gap:clamp(9px,1.5vh,15px)}
+#workroom[data-step=shelf] .ingredients,#workroom[data-step=shelf] .work-actions{gap:var(--space)}
+#workroom[data-step=shelf] .ingredients button{
+  display:grid;place-items:center;padding:1px;position:relative;border-radius:28%;
+  width:var(--tile);min-width:0;height:var(--tile);min-height:0;border:2px solid #fff9e8
+}
+#workroom[data-step=shelf] .ingredients canvas{width:94%;height:94%;pointer-events:none;filter:drop-shadow(0 2px 1px #68321635)}
+#workroom[data-step=shelf] .ingredients i{
+  position:absolute;right:-4px;bottom:-3px;border:1px solid #fff7da;color:#fff8e5;background:#71543e;
+  border-radius:50%;padding:2px;display:none;box-shadow:0 2px 2px #692a1954
+}
+#workroom[data-step=shelf] .ingredients i svg{height:clamp(13px,1.9vh,18px);width:auto;aspect-ratio:1}
+#workroom[data-step=shelf] .ingredients :is([data-locked=true],[data-stowed=true]) i{display:block}
+#workroom[data-step=shelf] .ingredients [data-locked=true] canvas{filter:saturate(.3);opacity:.68}
+#workroom[data-step=shelf] .ingredients [data-stowed=true] canvas{opacity:.57}
+#workroom[data-step=shelf] .ingredients [aria-pressed=true]{
+  background:linear-gradient(#fff4c4,#ffd071);border-color:#fffbec;
+  box-shadow:0 0 0 3px #227b66,0 5px #1d6454,0 7px 9px #63422155;translate:0 -3px
+}
+#workroom[data-step=shelf] .work-actions button{
+  padding:0;width:var(--tool);height:var(--tool);min-height:var(--tool);min-width:var(--tool)
+}
+#workroom[data-step=shelf] .work-actions svg{width:58%;height:58%}
+#workroom[data-step=shelf] :is(.room-title,.work-actions) button[aria-pressed=true],
+#workroom[data-step=shelf] button[data-action=done]{
+  background:linear-gradient(#459c78,#297860);color:#fffce5;box-shadow:0 3px #29533e,0 5px 10px #52261440
+}
+#workroom[data-step=shelf] button[data-action=zoom] svg{color:#553120}
+#workroom[data-step=shelf] button[data-action=zoom][aria-pressed=true] svg{color:#fff4cb}
+#workroom[data-step=shelf] .room-sub{position:absolute;bottom:calc(100% + 12px);width:max-content;max-width:min(94vw,515px)}
+.shelf-readout{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+@media(max-width:435px){
+  #workroom[data-step=home] .ingredients{gap:5px}
+  #workroom[data-step=home] .ingredients button{padding:.38em;gap:.14em}
+  #workroom[data-step=home] .ingredients button svg{width:22px;height:22px}
+  #workroom[data-step=home] [data-action=shelf] small{display:none}
+  #workroom[data-step=shelf] .room-title{left:calc(50% - 15px)}
+  #workroom[data-step=shelf] .work-actions{gap:min(1.6vw,6px)}
+}
+@media(max-height:610px){
+  #workroom[data-step=shelf]{--tile:50px;--tool:40px}
+  #workroom[data-step=shelf] .work-menu{bottom:10px;gap:9px}
+}
+@media(max-height:499px) and (min-width:558px){
+  #workroom[data-step=shelf]{--tile:44px;--tool:39px;--space:clamp(5px,1vw,10px)}
+  #workroom[data-step=shelf] .work-menu{flex-direction:row;justify-content:center;gap:17px}
+}
+@media(max-height:499px) and (min-width:558px) and (max-width:604px){
+  #workroom[data-step=shelf]{--tile:42px;--tool:38px;--space:5px}
+  #workroom[data-step=shelf] .work-menu{gap:13px}
+}
+@media(max-height:499px) and (max-width:557px){
+  #workroom[data-step=shelf]{--tile:41px;--tool:36px}
+  #workroom[data-step=shelf] .work-menu{bottom:7px;gap:7px}
+}
+@media(max-width:340px){
+  #workroom[data-step=shelf]{--tool:min(11.75vw,39px)}
 }

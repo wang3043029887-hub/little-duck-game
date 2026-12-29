@@ -1,5 +1,10 @@
 // Shared silhouettes keep the painted map, street signs and craft trays related.
 const drawings={
+  suitcase:'<path d="M11 10V6q0-2 2-2h6q2 0 2 2v4" stroke-width="2.4"/><rect x="2" y="9" width="28" height="18" rx="4" fill="#df9b62"/><rect x="4" y="11" width="24" height="13" rx="3" fill="#f6c684" stroke="none"/><path d="M8 9h3v18H8zm13 0h3v18h-3Z" fill="#986243"/><path d="M7 16h5v4H7zm13 0h5v4h-5Z" fill="#ffe598"/><path d="M13 14h6v6h-6Z" fill="#87cebd" transform="rotate(12 16 17)"/>',
+  upload:'<path d="M16 21V4m-7 7 7-7 7 7M4 20v6q0 2 3 2h18q3 0 3-2v-6"/>',
+  lantern:'<path d="M16 6a2.3 2.3 0 1 0-.1 0M9 23v3m7-3v5m7-5v3"/><path d="M7 11h18v11H7Z" fill="#fff0ae"/><path d="M6 12q-2-2 2-3l8-4 8 4q4 1 2 3Zm1 8h18q3 2 0 3H7q-3-1 0-3Z" fill="#7fc5b8"/><path d="m16 10.5 1.7 3.1 3.7.6-2.7 2.7.6 3.6-3.3-1.7-3.3 1.7.6-3.6-2.7-2.7 3.7-.6Z" fill="#f6b342" stroke-width="1.25"/><path d="M8 27h2m5 2h2m5-2h2" stroke="#c86e36" stroke-width="2.7"/>',
+  grain:'<path d="M9 29 21 7" stroke-width="2.5"/><g transform="rotate(26 16 16)" fill="#ffc868"><path d="M16 10q-6-4 0-9 6 5 0 9ZM16 16q-9 0-8-9 8 0 8 9Zm0 0q9 0 8-9-8 0-8 9ZM16 23q-9 0-8-9 8 0 8 9Zm0 0q9 0 8-9-8 0-8 9Z"/><path d="M16 28Q6 27 6 20q9 1 10 8Zm0 0q10-1 10-8-9 1-10 8Z" fill="#91bb79"/></g>',
+  kite:'<path d="M12 21q-2 4 2 5t6 4"/><path d="m8 9 12-7 6 12-14 8Z" fill="#f59274"/><path d="m8 9 18 5-14 8Z" fill="#ffd472"/><path d="m20 2-8 20"/><path d="m6 19 11 8 1-6-12 5Z" fill="#ab91cb"/>',
   layers:'<path d="m3 21 13 6 13-6M3 16l13 6 13-6" stroke-width="2.7"/><path d="M3 10l13-6 13 6-13 6Z" fill="#fcbd6a"/>',
   bagtip:'<path d="M5 24 16 5Q26 4 28 15L9 27Z" fill="#fff3db"/><path d="m9 17 6 6-6 4-4-3Z" fill="#fa9ba1"/><path d="M5 24 2 30l7-3Z" fill="#9ebdc8"/><path d="m22 6 3-4 5 5-4 3" fill="#ffeab1"/><path d="m10 19 9-11" stroke="#fff" stroke-width="2"/>',
   redo:'<path d="m23 6 6 6-6 6m6-6H14a8 8 0 0 0 0 16h6"/>',

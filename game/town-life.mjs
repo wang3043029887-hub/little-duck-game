@@ -31,6 +31,25 @@ export const neighbors = [
   {name:'小猫梨梨',mark:'小鱼',place:'小桥边',note:'今天的小河亮晶晶的。',cake:'原来等鱼上钩的时候，\n也能过一个甜甜的下午。',flowers:'我把花插进了蓝色的小水壶。\n连岸边的蝴蝶都跟着我回了家。'}
 ]
 export const messages=['今天也辛苦啦！','想把好心情分给你。','下次一起去散步吧！']
+// Preferences are clues, never a gate. Every existing gift is still welcome.
+export const wishes=[
+  {flavor:1,stem:1,hello:'我今天缝了一条小裙子，颜色像草莓。你喜欢什么颜色呀？'},
+  {flavor:0,stem:0,hello:'我把新磨的面粉送到了烘焙屋。猜猜我最爱哪种蛋糕？'},
+  {flavor:2,stem:2,hello:'桥边的风铃草开了。等会儿要不要一起去看鱼？'}
+]
+export function favorite(to,gift){
+  const w=wishes[to]
+  return !!w&&(gift.type==='cake'?gift.flavor===w.flavor:gift.stems.includes(w.stem))
+}
+export function memoryLine({to,gift}){
+  if(gift.type==='flowers'){
+    if(favorite(to,gift))return ['那枝郁金香，正像一条小裙子。','我把雏菊画在了面粉袋上。','风铃草的颜色，和河水一样好看。'][to]
+    return '那条'+ribbons[gift.ribbon]+'丝带，我还留着呢。'
+  }
+  if(favorite(to,gift))return ['我最爱草莓味，你怎么知道的？','蜂蜜和新麦子，果然是绝配！','可可蛋糕的香味，连小鱼都闻到了。'][to]
+  if(gift.placed.length)return '蛋糕上的'+toppings[gift.placed[0].kind]+'，我留到了最后。'
+  return flavors[gift.flavor].name+'蛋糕的香气，到现在还记得。'
+}
 export const lifeKey='little-duck-town-life-v1'
 export const maxToppings=16, maxBlooms=7
 const validIndex=(i,list)=>Number.isInteger(i)&&i>=0&&i<list.length

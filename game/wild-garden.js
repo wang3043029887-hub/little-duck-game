@@ -19,28 +19,54 @@ function crown(pine){
   return geo
 }
 
-// A single low-poly mesh per flower. Slightly cupped petals surround the raised centre.
-function bloom(){
-  const geo=new T.BufferGeometry(), vertices=[],colors=[],index=[]
-  function petal(x,y,z,w,h,d,angle,c){
-    const start=vertices.length/3, color=new T.Color(c)
-    for(let i=0;i<=6;i++){
-      const r=i===6?0:1, u=r*w*cos(i*tau/6),v=r*d*sin(i*tau/6)
-      vertices.push(x+u*cos(angle)-v*sin(angle),y+(1-r)*h+u*.25,z+u*sin(angle)+v*cos(angle))
-      colors.push(color.r,color.g,color.b)
-      if(i<6)index.push(start+6,start+(i+1)%6,start+i)
+// A curled petal rolls up at the edges and fans out at the outer tip. Its
+// warmer root stays underneath the pollen dome even on a tilted blossom.
+function bloom(near){
+  const geo=new T.BufferGeometry(),vertices=[],colors=[],indices=[]
+  function fan(angle,centre=false){
+    const base=vertices.length/3,steps=near?10:6
+    const ca=cos(angle),sa=sin(angle)
+    for(let i=0;i<steps+Number(centre);i++){
+      const rim=i<steps
+      const u=rim?cos(i*tau/steps):0,v=rim?sin(i*tau/steps):0
+      const x=centre?.346*u:.567+.54*u
+      const z=centre?.346*v:.336*v*(1+.25*u)
+      const y=centre?(rim?.147:.413):.074+.085*u+.091*u*u+.107*v*v+.014*sa
+      vertices.push(x*ca-z*sa,y,x*sa+z*ca)
+      if(centre)colors.push(1,rim?.409:.697,rim?.046:.113)
+      else colors.push(1,.901+.086*u,.797+.167*u)
+      if(centre&&rim)indices.push(base+steps,base+(i+1)%steps,base+i)
+    }
+    // Join opposing sides with a strip, keeping the extra dome vertex only
+    // on the pollen. A close blossom now needs 58 triangles, a distant one 30.
+    if(!centre)for(let i=0;i<steps/2;i++){
+      if(i)indices.push(base+i,base+steps-i,base+steps-i-1)
+      if(i+1<steps/2)indices.push(base+i,base+steps-i-1,base+i+1)
     }
   }
-  for(let j=0;j<6;j++){
-    const a=j*PI/3
-    petal(.57*cos(a),0,.57*sin(a),.52,.19,.36,a,0xffffff)
-  }
-  petal(0,.21,0,.4,.22,.4,0,0xffb43b)
+  for(let j=0;j<6;j++)fan(j*PI/3)
+  fan(0,true)
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.setIndex(index)
+  geo.setIndex(indices)
   geo.computeVertexNormals()
   return geo
+}
+
+// A folded ribbon with a raised vein makes the flower beds less spiky. The
+// eight triangles up close have the same cost as the old octahedral leaves.
+function blade(near){
+  const g=new T.BufferGeometry(),p=[0,-.12,-.26],indices=[]
+  const sides=near?8:6
+  for(let i=0;i<sides;i++){
+    const a=tau*i/sides,y=-cos(a)
+    p.push(-sin(a)*(.953-.136*y),y,.217+.449*y+.567*y*y)
+    indices.push(0,i+1,1+(i+1)%sides)
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
 }
 
 export function garden(scene,walks,shade){
@@ -53,8 +79,9 @@ export function garden(scene,walks,shade){
   const shapes={
     crown:crown(false),pine:crown(true),twig:new T.CylinderGeometry(.68,1,1,9),
     rock:new T.IcosahedronGeometry(1,1), berry:new T.SphereGeometry(1,8,6),
-    leaf:new T.OctahedronGeometry(1),flower:bloom()
+    leaf:blade(true),flower:bloom(true)
   }
+  const distant={leaf:blade(false),flower:bloom(false),berry:new T.SphereGeometry(1,7,4)}
   // Group by region as well as shape, so distant flower beds can be culled in one go.
   // Softer shading across the tapered trunks and a little colour in the bark.
   const bark=shapes.twig.attributes.position, tint=[]
@@ -81,7 +108,7 @@ export function garden(scene,walks,shade){
     const length=Math.hypot(dx,dy,dz)
     part('twig',c,x+dx*.5,y+dy*.5,z+dz*.5,r,length,r,0,Math.atan2(-dz,dx),-Math.acos(dy/length))
   }
-  const leaves=[0x7fb438,0xb7ce3d,0x639733,0x98c535,0xccdb57]
+  const leaves=[0x80aa4e,0xa8bf58,0x669452,0x94bb55,0xc2ce69]
   const blush=[0xff9294,0xffb6af,0xffd4bc,0xfb858e,0xffb4a0]
   const stone=[0xa29a85,0xa6a08d,0xb8ad95,0xd7c5a9,0x939787]
   function bush(x,z,r,pink=false){
@@ -233,7 +260,7 @@ export function garden(scene,walks,shade){
     const detail=['flower','leaf','berry'].includes(type)
     if(!mats.has(type)){
       const material=new T.MeshLambertMaterial({
-        vertexColors:!!shapes[type].attributes.color,side:type==='flower'?T.DoubleSide:T.FrontSide
+        vertexColors:!!shapes[type].attributes.color,side:type==='flower'||type==='leaf'?T.DoubleSide:T.FrontSide
       })
       mats.set(type,material)
     }
@@ -243,13 +270,19 @@ export function garden(scene,walks,shade){
     batch.userData.lowCover=type==='flower'||type==='leaf'||type==='rock'
     batch.receiveShadow=true
     batch.computeBoundingSphere()
-    plants.push({batch,foreground,range:detail?35:67})
+    plants.push({batch,foreground,range:detail?35:67,close:shapes[type],far:distant[type]})
     scene.add(batch)
   }
   return (player,clearLanes=false)=>{
-    for(const {batch,range,foreground} of plants){
+    for(const {batch,range,foreground,close,far} of plants){
       const bounds=batch.boundingSphere
-      batch.visible=!(clearLanes&&foreground)&&player.distanceToSquared(bounds.center)<(bounds.radius+range)**2
+      const d2=player.distanceToSquared(bounds.center)
+      batch.visible=!(clearLanes&&foreground)&&d2<(bounds.radius+range)**2
+      if(batch.visible&&far){
+        // Switch whole beds at once, with a little hysteresis at the boundary.
+        const edge=bounds.radius+(batch.geometry===close?6:4)
+        batch.geometry=d2<edge*edge?close:far
+      }
     }
   }
 }

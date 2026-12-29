@@ -145,7 +145,7 @@ export function festival(scene,player,book,prepare,leave){
   document.body.append(trigger,panel)
   const props={}
   let active='',offered='',game,model,place,floor,elapsed=0,ended=false,finishing=0,previous,lastText=''
-  let meter,subtitle,buttons=[],frozen=false
+  let meter,subtitle,buttons=[],frozen=false,contest=null
   function nearby(blocked){
     const p=player.position
     const near=(target,r)=>Math.hypot(p.x-target.x,p.z-target.z)<r
@@ -170,7 +170,8 @@ export function festival(scene,player,book,prepare,leave){
     ended=frozen=false
     lastText=''
     const fruit=active==='peach'
-    game=fruit?petalGame(Math.random,still.matches,book.data.petals<5?book.data.petals:0):melodyGame(Math.random,still.matches)
+    const start=!contest&&book.data.petals<5?book.data.petals:0
+    game=fruit?petalGame(Math.random,still.matches,start,contest?.tier):melodyGame(Math.random,still.matches,contest?.tier)
     panel.innerHTML=smallButton('end',icon('back'),'结束游戏')+
       '<div class="festival-title"><h2 aria-label="'+(fruit?'接住桃花雨':'和山风合奏')+'">'+icon(fruit?'peach':'chime',true)+'</h2>'+
       '<div class="progress-line" role="progressbar"></div></div><div class="festival-tray"><p role="status"></p>'+
@@ -210,6 +211,13 @@ export function festival(scene,player,book,prepare,leave){
     round()
     return true
   }
+  function challenge(config){
+    if(active)return false
+    nearby(false)
+    if(offered!==(config.id==='petals'?'peach':'bells'))return false
+    contest=config
+    return begin()
+  }
   function finish(){
     if(!active)return
     model.group.visible=false
@@ -220,10 +228,12 @@ export function festival(scene,player,book,prepare,leave){
     document.body.classList.remove('festival-mode')
     if(parent!==window)parent.postMessage({type:'heya-studio',active:false},location.origin)
     active=''
+    contest=null
     leave()
   }
   function result(){
     ended=true
+    if(contest){contest.complete();return}
     const fruit=active==='peach'
     const prize=fruit?'桃花糖':'风铃糖'
     panel.querySelector('.festival-tray').innerHTML='<p role="status" aria-label="回烘焙屋就能用'+prize+'装饰蛋糕">'+
@@ -235,13 +245,13 @@ export function festival(scene,player,book,prepare,leave){
   function updateInfo(){
     if(ended)return
     const fruit=active==='peach'
-    const mark=fruit?'已接住 '+game.count+' / 5 朵':'第 '+(game.round+1)+' 轮　'+game.position+' / '+game.sequence.length+' 音'
+    const mark=fruit?'已接住 '+game.count+' / '+game.full+' 朵':'第 '+(game.round+1)+' 轮　'+game.position+' / '+game.sequence.length+' 音'
     if(meter.getAttribute('aria-label')!==mark){
-      const max=fruit?5:game.sequence.length,n=fruit?game.count:game.position
+      const max=fruit?game.full:game.sequence.length,n=fruit?game.count:game.position
       meter.setAttribute('aria-label',mark)
       meter.setAttribute('aria-valuenow',n)
       meter.setAttribute('aria-valuemax',max)
-      meter.innerHTML=(fruit?'':'<b>'+(game.round+1)+' / 2</b>')+
+      meter.innerHTML=(fruit?'':'<b>'+(game.round+1)+' / '+game.rounds+'</b>')+
         Array.from({length:max},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('')
     }
     for(const [i,b] of buttons.entries()){
@@ -271,17 +281,18 @@ export function festival(scene,player,book,prepare,leave){
   }
   function input(tap){
     if(!active)return
-    if(tap==='end')return finish()
+    if(tap==='end')return contest?contest.pause():finish()
     if(tap==='book'){finish();book.toggle(2);return}
     if(tap==='again'){round();return}
     if(ended||game.done)return
-    if(tap==='hint'){game.assist();updateInfo();return}
-    if(tap==='repeat'){game.listen();updateInfo();return}
+    if(tap==='hint'){contest?.help();game.assist();updateInfo();return}
+    if(tap==='repeat'){contest?.help();game.listen();updateInfo();return}
     const i=Number(tap)
     if(active==='peach')game.aim(i)
     else {
       const action=game.tap(i)
       if(!action)return
+      if(action==='hint')contest?.miss()
       sound(action==='hint'?'off':'chime'+i)
       if(action==='win')book.earn('bells')
     }
@@ -293,7 +304,7 @@ export function festival(scene,player,book,prepare,leave){
     if(e.repeat){if(e.code!=='Tab')e.preventDefault();return true}
     const key=e.code
     if(key==='Escape'||key==='KeyE')input('end')
-    else if(/^Digit[123]$/.test(key))input(key.slice(-1))
+    else if(/^(?:Digit|Numpad)[123]$/.test(key))input(Number(key.slice(-1))-1)
     else if(active==='peach'){
       if(key==='KeyA'||key==='ArrowLeft')input(game.place-1)
       if(key==='KeyD'||key==='ArrowRight')input(game.place+1)
@@ -313,7 +324,8 @@ export function festival(scene,player,book,prepare,leave){
       if(event==='caught'){
         sound('petal')
         book.earn('peach')
-      }else if(typeof event==='number')sound('chime'+event)
+      }else if(event==='miss')contest?.miss()
+      else if(typeof event==='number')sound('chime'+event)
       updateInfo()
     }
     if(fruit){
@@ -341,7 +353,7 @@ export function festival(scene,player,book,prepare,leave){
   }
   addEventListener('blur',()=>frozen=true)
   addEventListener('focus',()=>frozen=false)
-  return {begin,nearby,finish,key,tick,pose,get active(){return !!active},
+  return {begin,challenge,nearby,finish,key,tick,pose,get active(){return !!active},
     pointer(e,camera){
       if(!active||ended||game.done||e.button!==0||!e.isPrimary)return
       // Use the actual projected positions in both portrait and landscape.

@@ -1,3 +1,5 @@
+import {sceneAssets} from './startup.js'
+import {createQuality} from './device-quality.mjs'
 import {createStudio} from './studio.js?v=27'
 import {accessories} from './outfit.js'
 import {cameraMovement,facingAngle,angleDelta} from './movement.mjs?v=4'
@@ -20,20 +22,28 @@ import {makeSwing} from './wild-swing.js?v=28-face1'
 import {scenery} from './wild-springs.js?v=27'
 import {makeMap} from './wild-map.js?v=27'
 import {garden} from './wild-garden.js?v=27'
+import {flightGarden} from './wild-butterflies.js'
+import {wildFair} from './fair/wild.js'
 
 const canvas = document.querySelector('canvas')
+// Limit the intrinsic width before Three.js first writes the high-DPR buffer.
+canvas.style.maxWidth='100%'
 const status = document.querySelector('#status')
 const renderer = new T.WebGLRenderer({canvas, antialias:true, alpha:true})
+const quality = createQuality(renderer,'wild')
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(49,1,.04,215)
 scene.fog = new T.Fog(0xc8e9db,10,84)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFSoftShadowMap
+let bookFrameDrawn=false
+canvas.addEventListener('webglcontextrestored',()=>{bookFrameDrawn=false})
 function resize(){
   camera.aspect = innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+  quality.resize(1.6)
   renderer.setSize(innerWidth,innerHeight)
+  bookFrameDrawn=false
 }
 resize()
 addEventListener('resize',resize)
@@ -55,7 +65,7 @@ async function loadAsset(source,url){
     }
   }
 }
-const [lawn,...models] = await Promise.all([
+const [lawn,...models] = await sceneAssets([
   loadAsset(new T.TextureLoader(),'assets/lawn.png'),
   ...['duck','park','wide','daisy','purple','spin'].map(name=>{
     const version=name==='duck'||name==='spin'?'?v=24.2':''
@@ -93,6 +103,7 @@ const collect = placeCoins(coins,player)
 const river = createRiver(scene,player,fish=>{
   face.celebrate()
   book.earn('fish',fish)
+  carnival.run?.fish(fish)
 },()=>book.earn('boat'))
 const parkFloor=parkHeight(park.scene)
 const ground=(x,z)=>Math.abs(x)<8&&Math.abs(z)<8?parkFloor(x,z):hillside(x,z)
@@ -106,6 +117,7 @@ const plants=garden(nature,walks,land.shade)
 walks.block(3.46,-3.75,.84)
 for(const x of [4.4,5.25,6.1])walks.block(x,-3.1,.72)
 const animateWild=scenery(nature,walks)
+const butterflies=flightGarden(scene,ground)
 const materials=new Set()
 nature.traverse(obj=>{
   const mat=obj.material
@@ -487,14 +499,23 @@ function loseFocus(){
   release()
 }
 addEventListener('blur',loseFocus)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)loseFocus()
+  else bookFrameDrawn=false
+})
 function unlockView(){
   controls.aim(cameraYaw,cameraPitch)
   setFrontView(false)
 }
 const studio=createStudio(canvas,{
+  focused:()=>butterflies.focused,
+  visit(id){
+    if(river.boating||river.fishing||swing.active||airborne||show)return '先靠岸、收竿或结束当前动作，再出发。'
+    prepareTrip()
+    return hike.travel(id)?'':'这里暂时走不过去，换个位置试试。'
+  },
   enter(on){
-    hike.cancel()
+    if(on)hike.cancel()
     displayGuide(false)
     setCharge(0)
     fingers.clear()
@@ -532,7 +553,10 @@ function goTrip(task,index){
   if(task.id==='boat')river.dock()
   return hike.travel(task.place)
 }
-const equip=on=>starClips.forEach(clip=>clip.visible=on)
+function equip(on){
+  starClips.forEach(clip=>clip.visible=on)
+  bookFrameDrawn=false
+}
 const book=createBook({
   area:'wild',go:goTrip,equip,
   prepare(){
@@ -542,7 +566,10 @@ const book=createBook({
   obstacle:()=>river.fishing?'收起鱼竿就能出发':river.boating?'先把船停靠在岸边':swing.active?'先从秋千上下来':''
 })
 equip(book.data.star)
-addEventListener('outfit-change',()=>dressed.forEach(look=>look.apply(book.data)))
+addEventListener('outfit-change',()=>{
+  dressed.forEach(look=>look.apply(book.data))
+  bookFrameDrawn=false
+})
 const fair=festival(scene,player,book,()=>{
   prepareTrip()
   hike.cancel()
@@ -552,9 +579,35 @@ const fair=festival(scene,player,book,()=>{
   release()
   controls.front(cameraYaw,.3,1)
 })
-const onward=taskFor(new URLSearchParams(location.search).get('trip'))
+const carnival=wildFair({
+  scene,player,river,center,swing,hike,festival:fair,release,prepare:prepareTrip,
+  mount:useSwing,refresh:updateField,
+  ready:()=>!studio.active&&!book.open&&!hike.open&&!show&&!airborne&&guide.hidden,
+  view:(yaw,pitch,zoom)=>{
+    controls.front(yaw,pitch,zoom)
+    cameraYaw=yaw;cameraPitch=pitch;cameraZoom=zoom
+  },
+  bank(){
+    river.dock()
+    player.position.set(-3.5,0,-9.65)
+    player.rotation.set(0,Math.PI/2,0)
+    controls.front(0,.3,1)
+    updateField()
+  }
+})
+const arrivals=new URLSearchParams(location.search)
+const fitting=arrivals.get('fitting')
+const returnToShop=fitting&&/^[a-z0-9-]{1,24}$/i.test(fitting)
+if(returnToShop){
+  const back=document.getElementById('town')
+  back.title='回衣铺继续试戴'
+  back.setAttribute('aria-label',back.title)
+  back.onclick=()=>location.href='index.html?visit=boutique&try='+encodeURIComponent(fitting)
+}
+const onward=taskFor(arrivals.get('trip'))
 if(onward&&taskPage(onward.id)>0){
-  history.replaceState(null,'','meadow.html?v=27')
+  arrivals.delete('trip')
+  history.replaceState(null,'','meadow.html?'+arrivals)
   goTrip(onward,taskPage(onward.id))
 }
 // Leave the common drag handler in charge of one-finger orbit. Two fingers
@@ -580,7 +633,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture']){
     else if(event!=='lostpointercapture')fingers.delete(e.pointerId)})
 }
 viewDrag=bindViewDrag(canvas,{
-  enabled:()=>!fair.active && !book.open && fingers.size<2 && !show && guide.hidden && !hike.open,
+  enabled:()=>!carnival.active && !fair.active && !book.open && fingers.size<2 && !show && guide.hidden && !hike.open,
   turn({dx,dy,first},e,button){
     if(first){
       studio.stopOrbit()
@@ -600,7 +653,7 @@ viewDrag=bindViewDrag(canvas,{
 })
 canvas.onwheel = e=>{
   e.preventDefault()
-  if(!fair.active && !book.open && !show && guide.hidden && !hike.open)controls.scale(Math.exp(wheelPixels(e,innerHeight)*(e.ctrlKey?.01:.001)))
+  if(!carnival.active && !fair.active && !book.open && !show && guide.hidden && !hike.open)controls.scale(Math.exp(wheelPixels(e,innerHeight)*(e.ctrlKey?.01:.001)))
 }
 const clock = new T.Clock()
 const direction = new T.Vector3()
@@ -630,12 +683,23 @@ function perform(dt){
   }
   return weight
 }
-renderer.setAnimationLoop(()=>{
+renderer.setAnimationLoop(now=>{
   const dt = Math.min(clock.getDelta(),.08)
+  if(carnival.open)return
+  carnival.tick(dt)
+  if(carnival.open)return
   if(book.open){
-    renderer.render(scene,camera)
+    // The world is paused behind the journal. Keep the last frame until
+    // something changes, including a rotation or a cross-tab outfit update.
+    if(!bookFrameDrawn){
+      renderer.render(scene,camera)
+      bookFrameDrawn=true
+    }
     return
   }
+  bookFrameDrawn=false
+  // Keep the source resolution stable while framing or recording a shot.
+  if(!studio.active&&!hike.open)quality.tick(now)
   if(fair.active){
     const moving=fair.tick(dt)
     play(moving?actions.FastWalk:actions.idle)
@@ -656,6 +720,7 @@ renderer.setAnimationLoop(()=>{
   studio.advance()
   const input = controls.sample()
   if(!studio.active&&!show&&guide.hidden)river.paddleInput(input)
+  if(carnival.active==='slalom'){carnival.run.paddle(input,dt);updateField()}
   const step=hike.update(input,dt)
   if(step && !freeTrail){
     controls.front(step.yaw,.3,1.02)
@@ -694,7 +759,7 @@ renderer.setAnimationLoop(()=>{
   swing.update(dt,blocked||studio.active)
   face.update(dt,{swing,mode:jumpMode,clip:current?.time,second:current===actions.DoubleJump,
     bite:river.bite,photo:studio.active})
-  fair.nearby(blocked||studio.active||swing.active||river.fishing||river.boating)
+  fair.nearby(carnival.active||blocked||studio.active||swing.active||river.fishing||river.boating)
   const weight = show ? perform(dt) : 0
   if(!river.boating&&!swing.active){
     if(spin.scene.visible)spinStand(player,0)
@@ -737,6 +802,7 @@ renderer.setAnimationLoop(()=>{
   skyline(camera.position)
   plants(player.position)
   animateWild(clock.elapsedTime,player.position)
+  butterflies.update(clock.elapsedTime,dt,player.position,camera,studio.active)
   river.clearView(camera.position,focus,dt)
   const skyHeight = Math.max(.22,.56-Math.tan(pitch)/.91)
   document.body.style.backgroundSize = '100% '+skyHeight*100+'vh'
@@ -746,6 +812,7 @@ renderer.setAnimationLoop(()=>{
   if(status.isConnected){
     status.remove()
     document.documentElement.classList.add('ready')
+    carnival.invite()
   }
   studio.afterRender(skyHeight)
 })

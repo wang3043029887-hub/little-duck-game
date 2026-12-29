@@ -1,6 +1,6 @@
 /* Small paper controls stay along the edges. Leave the middle of the view for the duck. */
 body{--ink:#533f2a;--cream:#fff9e7;--leaf:#27604f;--rim:0 3px #87592e3d,0 5px 14px #64382220;color:var(--ink);font-family:ui-rounded,"Microsoft YaHei",system-ui,sans-serif}
-body button,body #status,.orbit,body .balance{box-shadow:var(--rim);background:linear-gradient(#fffef5,var(--cream));border:2px solid white}
+body button,.orbit,body .balance{box-shadow:var(--rim);background:linear-gradient(#fffef5,var(--cream));border:2px solid white}
 body .balance{display:flex;align-items:center;gap:7px;position:fixed;left:152px;top:19px;height:37px;padding:0 14px 0 7px;transform:none;color:#79491b;font-weight:800;font-size:15px}
 body .balance svg{width:26px;height:26px}
 body:has(#hike.walking) .balance{left:152px}

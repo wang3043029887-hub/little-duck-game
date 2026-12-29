@@ -18,7 +18,8 @@ from rooms import RoomAPI
 
 GAME = BASE / "game"
 ENTRY = "/heya.html"
-VERSION = b"heya-complete-2026.12.22.1"
+RELEASE = "2026.12.29.2"
+VERSION = ("heya-complete-" + RELEASE).encode("ascii")
 
 class Host(ThreadingHTTPServer):
     allow_reuse_address = False
@@ -105,7 +106,12 @@ def main():
     parser.add_argument("--lan",action="store_true")
     parser.add_argument("--no-browser",action="store_true")
     parser.add_argument("--port",type=int)
-    parser.add_argument("--town",action="store_true")
+    entry=parser.add_mutually_exclusive_group()
+    entry.add_argument("--town",action="store_true",help="直接进入小镇")
+    entry.add_argument("--fair",action="store_true",help="直接打开麦芽街游园会，沿用原地址和存档")
+    entry.add_argument("--hammer",action="store_true",help="直接打开星锤试炼，沿用原地址和存档")
+    entry.add_argument("--manor",action="store_true",help="直接进入庄园，沿用原地址和存档")
+    entry.add_argument("--phone",action="store_true",help="打开画质、设备实测与同网试玩入口，搭配 --lan 供手机扫码")
     opts=parser.parse_args()
     port=opts.port or (52993 if opts.lan else 52992)
     host="127.0.0.1"
@@ -120,9 +126,17 @@ def main():
         if idx and (not idx.isdigit() or not 1<=int(idx)<=len(choices)):
             raise SystemExit("地址序号不正确。")
         host=choices[int(idx or "1")-1]
-    if not all((GAME/f).is_file() for f in ("heya.html","index.html","manor.html","meadow.html")):
-        raise SystemExit("找不到游戏目录，请完整解压后重试。")
-    url=f"http://{host}:{port}"+("/index.html" if opts.town else "/manor.html" if opts.lan else ENTRY)
+    for entry_file in ("heya.html","index.html","manor.html","meadow.html","hammer.html","hammer/play.js","phone.html","phone.js","home-shelf.mjs","hammer/pair.js"):
+        if not (GAME/entry_file).is_file():
+            raise SystemExit(f"缺少 game/{entry_file}，请从完整游戏文件夹启动。")
+    page="/index.html" if opts.town else "/manor.html" if opts.manor or opts.lan else ENTRY
+    if opts.fair:
+        page="/index.html?fair=open"
+    if opts.hammer:
+        page="/hammer.html"
+    if opts.phone:
+        page="/phone.html"
+    url=f"http://{host}:{port}"+page
     try:
         server=Host((host,port),partial(Handler,directory=str(GAME)))
     except OSError:
@@ -133,8 +147,13 @@ def main():
             show(url)
         return
     with server:
-        print("小牙 · 完整版 2026.12.22.1",url)
-        print("联机时请朋友打开上面的地址，点双鸭图标，输入房间码。" if opts.lan else "单机游玩。可在本机两个浏览器中联机。")
+        print("小牙 · 完整版",RELEASE,url)
+        if opts.phone and opts.lan:
+            print("请手机连接同一可信 Wi-Fi，扫描本页二维码。双人精英需一人建房，另一人输入六位房间码。")
+        elif opts.lan:
+            print("联机时请朋友打开上面的地址，点双鸭图标，输入房间码。")
+        else:
+            print("本机试玩。可在两个窗口中联机。手机扫码请另用“启动手机试玩.cmd”。")
         print("请保留此窗口。按 Ctrl+C 停止。")
         if not opts.no_browser:
             show(url)

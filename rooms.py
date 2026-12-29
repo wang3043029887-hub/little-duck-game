@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 
 _MAX_ROOMS = 128
 _TIMEOUT = 60
+_MAX_BODY = 50 * 1024
+_CAPACITY = {"manor": 4, "hammer": 2}
 _AVATARS = ("dash", "bloom", "frost")
 _KINDS = ("wave", "like", "friend", "water", "play", "ready", "shot", "skill", "cheer", "bye")
 _AUTHORITY = r"(?:[a-z0-9._-]+|\[[0-9a-f:]+\])(?::[0-9]{1,5})?"
@@ -51,6 +53,7 @@ class _Player:
 @dataclass
 class _Room:
     host: str
+    game: str
     players: dict = field(default_factory=dict)  # keyed by private token
     world: object = None
     events: deque = field(default_factory=lambda: deque(maxlen=100))
@@ -105,6 +108,9 @@ def _dispatch(rooms, body):
     op = body.get("op")
     if op not in ("create", "join", "sync", "leave"):
         raise _Error(400, "操作无效")
+    game = body.get("game", "manor")
+    if not isinstance(game, str) or game not in _CAPACITY:
+        raise _Error(400, "游戏类型无效")
     now = time.monotonic()
     _expire(rooms, now)
     if op != "create":
@@ -112,7 +118,9 @@ def _dispatch(rooms, body):
         if not isinstance(code, str) or not re.fullmatch("[0-9]{6}", code):
             raise _Error(400, "请输入六位房间码")
         room = rooms.get(code)
-        if room is None:
+        # A join must match the game. Existing sync/leave clients only send code and token.
+        check_game = op == "join" or "game" in body
+        if room is None or (check_game and room.game != game):
             raise _Error(404, "房间不存在或已解散")
 
     if op in ("create", "join"):
@@ -128,10 +136,10 @@ def _dispatch(rooms, body):
             code = f"{secrets.randbelow(1_000_000):06d}"
             while code in rooms:
                 code = f"{secrets.randbelow(1_000_000):06d}"
-            room = rooms[code] = _Room(public_id)
+            room = rooms[code] = _Room(public_id, game)
         elif any(p.id == public_id for p in room.players.values()):
             raise _Error(409, "你已在房间中")
-        elif len(room.players) >= 4:
+        elif len(room.players) >= _CAPACITY[room.game]:
             raise _Error(409, "房间已满")
         token = secrets.token_urlsafe(32)
         room.players[token] = _Player(public_id, avatar, now)
@@ -177,7 +185,7 @@ class RoomAPI:
         if "Transfer-Encoding" in self.headers or len(lengths) != 1 or not re.fullmatch("[0-9]+", lengths[0]):
             raise _Error(411, "请提供有效报文长度")
         size = int(lengths[0])
-        if size > 50 * 1024:
+        if size > _MAX_BODY:
             raise _Error(413, "报文过大")
         timeout = self.connection.gettimeout()
         try:
@@ -191,6 +199,23 @@ class RoomAPI:
         if not isinstance(body, dict):
             raise _Error(400, "请求格式无效")
         return body
+
+    def _discard_rejected_body(self):
+        # A rejected header can race a separate body write. Closing with bytes
+        # still in flight can reset the connection on Windows before the 4xx arrives.
+        # The response is already sent. Never parse or trust the rejected framing.
+        self.wfile.flush()
+        remaining = _MAX_BODY + 1
+        deadline = time.monotonic() + 0.1
+        try:
+            while remaining and (wait := deadline - time.monotonic()) > 0:
+                self.connection.settimeout(wait)
+                chunk = self.rfile.read1(min(8192, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            pass  # Client disconnected or the brief grace period ended.
 
     def do_POST(self):
         try:
@@ -216,3 +241,5 @@ class RoomAPI:
             self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(payload)
+        if status >= 400:
+            self._discard_rejected_body()

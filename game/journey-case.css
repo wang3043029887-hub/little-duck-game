@@ -1,0 +1,69 @@
+#outing [data-case]{margin-left:auto;padding:5px 10px;border-radius:20px;background:#f3dfbb;gap:4px}
+#outing [data-case]:hover{background:#ffce8a}
+#outing [data-case] svg{width:24px;height:24px}
+#outing [data-case] small{font-size:13px}
+#outing [data-case]+[data-help]{margin-left:0}
+#outing .journey{padding-inline:clamp(10px,5vw,64px)}
+#outing .journey-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+#outing .journey-top h1{font-size:20px}
+#outing [data-retreat]{background:#f4deb5;width:36px;height:36px;border-radius:50%}
+#outing [data-retreat]:hover{background:#ffc582}
+#outing .journey-page{padding:17px clamp(12px,3.2vw,32px);background:#fffbed;border:1px solid #e1bd86;border-radius:18px;box-shadow:0 2px 0 #ecd4a3,0 4px #ce9a63}
+#outing .journey-page h2{font-size:16px;margin:0;display:flex;gap:6px;align-items:center}
+#outing .journey-pair{display:flex;flex-wrap:wrap;align-items:center;gap:4px;justify-content:space-between}
+#outing .journey-pair svg{width:18px;height:18px;color:#8a613c}
+#outing .journey-pair time{color:#82623e;font-size:12px;font-weight:600}
+#outing .journey p{line-height:1.6;font-size:13px;color:#705237;text-align:center;margin:14px 0 0}
+#outing .trip-totals{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 18px;margin-top:9px;font-variant-numeric:tabular-nums}
+#outing .trip-totals>div{display:flex;align-items:center;gap:5px;border-bottom:1px dashed #e7d4b1;padding:4px 0 8px;flex-wrap:wrap;font-size:14px}
+#outing .trip-totals span{font-size:13px;margin-right:auto}
+#outing .trip-totals>div>svg{width:32px;height:32px}
+#outing .trip-totals i{color:#a27647;display:flex}
+#outing .trip-totals i svg{width:14px;height:14px}
+#outing .trip-totals strong{color:#226e5e}
+#outing .journey p.journey-alert,#outing .journey-info.problem{color:#9c4638}
+#outing .journey-actions{display:flex;align-items:center;justify-content:center;gap:14px;margin:17px auto 5px;flex-wrap:wrap}
+#outing .journey-actions button{background:#ffe6ac;border-radius:24px;min-height:43px;box-shadow:0 3px #be8651;border:2px solid #fffbef;padding:6px 17px}
+#outing .journey-actions [data-export],#outing .journey-actions [data-replace]{background:#387e6b;color:#fff9e3;box-shadow:0 3px #30584a}
+#outing .journey-actions button:hover:enabled{filter:brightness(1.08)}
+#outing .journey-actions button:disabled{filter:grayscale(.7);opacity:.75}
+#outing .journey-info{text-align:center;font-size:13px;color:#286451}
+#outing .journey-info:not(:empty){padding:9px 0 2px}
+@media(max-width:760px){
+ #outing .trip-totals{gap:7px 12px}
+ #outing .trip-totals>div{gap:3px;font-size:13px}
+ #outing .trip-totals>div>svg{width:24px;height:24px}
+ #outing .trip-totals span{font-size:12px}
+ #outing .trip-totals strong{font-size:14px}
+}
+@media(max-width:580px){
+ #outing .journey{padding:12px 10px}
+ #outing .journey-top{margin-bottom:8px}
+ #outing .trip-totals{gap:7px 9px;grid-template-columns:repeat(2,1fr)}
+ #outing .trip-totals>div{padding:2px 0 5px}
+ #outing .journey-page{padding:12px 11px}
+ #outing .journey p{font-size:12px;margin-top:8px;text-align:left}
+ #outing .journey-actions{gap:8px}
+ #outing .journey-actions button{min-height:38px;padding:5px 10px;font-size:13px;gap:4px}
+ #outing .journey-page h2{font-size:14px}
+}
+@media(max-width:390px){
+ #outing [data-case] small{display:none}
+ #outing [data-case]{padding:5px}
+ #outing .trip-totals>div>svg{width:21px;height:21px}
+ #outing .trip-totals>div{gap:2px;font-size:12px}
+ #outing .journey-actions button{padding-inline:7px;font-size:12px}
+}
+@media(max-height:500px) and (min-width:651px){
+ #outing [data-case] small{display:none}
+ #outing [data-case]{padding:5px}
+ #outing .journey-top{margin-bottom:4px}
+ #outing .journey-page{padding-block:7px}
+ #outing .journey-page h2,#outing .journey-top h1{font-size:14px}
+ #outing .journey-actions{margin-top:10px}
+ #outing .journey-actions button{min-height:34px}
+ #outing .trip-totals{margin-top:4px;gap:2px 16px}
+ #outing .trip-totals>div{padding-block:2px 4px}
+ #outing .trip-totals>div>svg{width:24px;height:24px}
+ #outing .journey p{margin-top:5px;font-size:12px}
+}

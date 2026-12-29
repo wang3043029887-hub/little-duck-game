@@ -23,13 +23,14 @@ function transform(x, y, z, yaw = 0, roll = 0, pitch = 0, scale = 1) {
 }
 
 function batch() {
-  const positions = [], normals = [], colors = [], indices = []
+  const positions = [], normals = [], colors = [], indices = [], panes = []
   const v = new T.Vector3(), n = new T.Vector3(), tint = new T.Color()
   const normal = new T.Matrix3()
   function pen(frame) {
     function add(geo, color, matrix, w = 1, h = 1, d = 1, round = 0) {
       const base = positions.length / 3
       const {position: p, normal: norm} = geo.attributes
+      if(color===glass||color===sky)panes.push([base,p.count])
       matrix.premultiply(frame)
       if (!round) matrix.scale(v.set(w, h, d))
       normal.getNormalMatrix(matrix)
@@ -101,6 +102,7 @@ function batch() {
           g.setAttribute(key, new T.Float32BufferAttribute(data, 3))
         }
         g.setIndex(indices)
+        if(panes.length)g.userData.panes=panes
         g.computeBoundingBox()
         g.computeBoundingSphere()
         const mesh = new T.Mesh(g, clay)
@@ -115,6 +117,32 @@ function batch() {
 
 // Clone the hierarchy only. A field full of identical crops shares GPU buffers.
 const models = new Map()
+// Geometry is shared between identical buildings. Recolour only the glass
+// vertices on a light change, leaving the timber and roof under the sun.
+const windows=new WeakMap()
+export function lightWindows(home,mode){
+ for(const piece of home.children){
+  const g=piece.geometry
+  if(!g?.userData.panes)continue
+  const attr=g.attributes.color
+  let state=windows.get(g)
+  if(state?.mode===mode)continue
+  if(!state){
+   const panes=g.userData.panes.map(([base,count])=>[base,attr.array.slice(base*3,(base+count)*3)])
+   state={panes,mode:'day'};windows.set(g,state)
+   if(mode==='day')continue
+  }
+  for(const [start,original] of state.panes){
+   if(mode==='day')attr.array.set(original,start*3)
+   else{
+    const night=mode==='night'
+    for(let i=0;i<original.length/3;i++)attr.setXYZ(start+i,night?5.7:2.14,night?2.32:1.16,night?.38:.22)
+   }
+  }
+  state.mode=mode
+  attr.needsUpdate=true
+ }
+}
 function model(key, make) {
   if (!models.has(key)) {
     const group = new T.Group(), k = batch()

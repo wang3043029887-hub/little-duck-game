@@ -93,6 +93,40 @@ function portrait() {
 // A skill badge identifies an ability. The duck portrait is always the original.
 const drawings = {
   duck: () => portrait(),
+  air: () => line('M14 29L24 54M50 29L40 54',bark,3)+
+    rect(21,46,22,14,4,'@wood',bark,2.6)+rect(19,45,26,6,3,'@jade',pine,2.3)+line('M27 52v6M37 52v6',cream,2)+
+    e(32,23,22.5,19.5,'@sun',bark,2.6)+mirror(e(12,28,6,7,'@gold',bark,2)+e(24,21,2.8,4,plum)+c(23.6,20,1,white)+e(20,27,3.8,2,'#ff8c4a'))+
+    e(32,27.5,7.4,3.6,'@peach','#a64922',1.8)+glint('M17 16Q19 10 26 9')+spark(53,11,.66,'@milk',bark),
+  egg: () => tilt(-19,p('M27 12C14 12 6 33 6 43C6 65 45 65 45 43C45 31 39 12 27 12Z','@sand',bark))+
+    tilt(14,p('M40 4C31 4 20 26 20 38C20 64 60 64 60 38C60 27 51 4 40 4Z','@milk',bark)+glint('M27 29Q30 18 36 14',4))+
+    spark(50,47,.63,'@gold',bark),
+  coop: () => e(31,41,24,17,'@milk',bark)+e(28,40,11,8,'@sand',bark,2)+
+    p('M14 27Q1 29 4 17Q10 7 15 13Q21 3 27 12Q36 5 34 19Z','@red',bark,2.7)+
+    e(23,28,15,13,'@milk',bark)+e(11,40,4,6,'@red',bark,2.5)+p('M13 26L2 31L13 34Z','@gold',bark,2.4)+
+    c(19,26,3,plum)+c(18.6,25,1,white)+glint('M27 20L29 22')+
+    at(33,30,.48,drawings.egg()),
+  lantern: () => line('M26 14V9Q31-1 38 9V14M32 47v12',bark,4)+
+    rect(21,12,22,38,4,'@wood',bark)+e(32,30,22,16,'@red',ink)+e(32,30,12,16,'@peach',bark,2)+star(32,30,.53,'@milk')+
+    line('M29 53l-2 7M35 53l2 7','#ec5634',3),
+  flags: () => line('M6 57V8Q32 27 58 8V57',bark,4)+mirror(c(6,7,4,'@gold',bark,2)+p('M10 13L22 18L12 34Z','@red',ink,2.4))+
+    p('M24 18Q33 20 40 18L32 39Z','@jade',pine,2.4)+spark(32,49,.68,'@gold',bark),
+  blossom: () => leaf(29,51,-58,1.3)+leaf(39,53,51,1.1)+flower(32,28,2.02,'@pink')+spark(51,10,.73,'@milk',bark),
+  day: () => repeat(8,i=>tilt(i*45,line('M32 4V10','#e5831e',4.6)))+c(32,32,17,'@sun',bark)+glint('M22 28Q23 24 29 22',3),
+  sunset: () => c(32,31,19,'@peach',bark)+glint('M21 25Q23 21 29 20',3)+
+    line('M5 39H59M11 47H53M21 55H43',pine,5)+line('M5 38H59M11 46H53M21 54H43','#58ccc7',2.4),
+  night: () => p('M34 5C-2 5-1 60 33 57Q52 57 58 38C32 51 15 23 34 5Z','@sun',navy)+star(45,19,.78,'@magic',navy)+spark(31,43,.5),
+  auto: () => c(32,32,25,'@ice',navy)+c(32,32,20,white,navy,2)+line('M32 18V32L44 39',navy,5)+c(32,32,3,'@red',bark,1.7),
+  camera: () => rect(41,9,10,10,3,'@red',navy,2)+rect(13,7,18,14,4,'@gold',navy,3)+
+    rect(4,15,56,40,10,'@sky',navy,3)+rect(6,20,52,9,2,'@ice')+
+    c(29,35,16,'@gold',navy,3)+c(29,35,10,'@sea',navy,2.6)+c(26,31,3,white)+c(49,23,3,'@red',navy,1.4),
+  clear: () => leaf(33,31,-32,1.25)+line('M7 34H46C61 34 60 15 48 15Q40 15 40 23',pine,5)+
+    line('M13 45H33C45 45 46 57 33 57',navy,5)+line('M49 44H56',pine,5),
+  pin: () => tilt(38,line('M32 34V59',navy,6)+line('M32 35V56','#e0ffff',2)+
+    p('M14 34L24 25V12H40V25L50 34V39H14Z','@red',ink,3)+rect(19,5,26,12,6,'@peach',ink,3)+glint('M22 31L28 26',3)),
+  rain: () => p('M14 38C-1 36 0 16 16 17C21-1 45-1 48 17C63 15 66 36 50 38Z','@ice',navy,3.2)+
+    glint('M22 17Q24 12 30 12',4)+repeat(3,i=>at(20+i*14,46,1,line('M0-2L-6 10',navy,7)+line('M0-2L-6 10','#4bd7ff',3.4))),
+  snow: () => repeat(6,i=>tilt(i*60,line('M32 32V6M24 13L32 20L40 13',navy,6)))+
+    repeat(6,i=>tilt(i*60,line('M32 32V6M24 13L32 20L40 13','#adf9ff',2.4)))+c(32,32,7,'@ice',navy,2.2),
   friends: () => at(19,2,.68,portrait())+at(0,15,.74,portrait())+
     p('M51 56C47 53 40 49 40 44C40 38 47 37 51 42C54 37 62 38 62 44C62 49 55 54 51 56Z','@pink',ink,2.3),
   lens: () => tilt(-42,rect(26,31,12,31,5,'@wood',bark,3)+rect(24,43,16,7,2,'@gold',bark),32,26)+

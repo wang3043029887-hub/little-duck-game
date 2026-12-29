@@ -1,60 +1,13 @@
 import * as T from 'three'
+import {sculpture,colour,mix} from './town-sculpture.js'
 
 // Flowers face local +Z. The same closed, smoothly shaded surfaces are visible
 // through a complete turn of the bouquet, including the undersides of the petals.
 const {sin,cos,sqrt,pow,PI,abs}=Math
 const tau=2*PI, V=(...xyz)=>new T.Vector3(...xyz)
-const palette=new Map()
-function colour(hex){
-  if(!palette.has(hex))palette.set(hex,new T.Color(hex))
-  return palette.get(hex)
-}
-const mix=(a,b,f)=>a.clone().lerp(b,T.MathUtils.clamp(f,0,1))
-const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.56,metalness:0})
 const ease=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
 const ring=(a,r,z)=>V(cos(a)*r,sin(a)*r,z)
 
-// Join consecutive oval sections with a welded seam and a single vertex
-// at each tip. Winding is tangent around the section, then along the axis.
-function sculpture(){
-  const xyz=[],rgb=[],index=[]
-  function point(p,c,shade=1){
-    xyz.push(p.x,p.y,p.z)
-    rgb.push(c.r*shade,c.g*shade,c.b*shade)
-  }
-  function loft(length,sides,sample,loop=false){
-    const first=xyz.length/3
-    let last
-    for(let i=0;i<=length;i++){
-      const tip=!loop&&(i===0||i===length),join=loop&&i===length
-      const start=join?first:xyz.length/3,t=loop?i/length:.5-.5*cos(PI*i/length)
-      if(!join)for(let j=0;j<(tip?1:sides);j++){
-        const a=tau*j/sides
-        sample(t,cos(a),sin(a),a,point)
-      }
-      if(i)for(let j=0;j<sides;j++){
-        const next=(j+1)%sides
-        const a=!loop&&i===1?last:last+j,b=!loop&&i===1?last:last+next
-        const c=tip?start:start+j,d=tip?start:start+next
-        if(loop||i>1)index.push(a,b,c)
-        if(!tip)index.push(b,d,c)
-      }
-      last=start
-    }
-  }
-  function mesh(name){
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-    g.setIndex(index)
-    g.computeVertexNormals()
-    g.computeBoundingSphere()
-    const m=new T.Mesh(g,paint)
-    m.name=name
-    return m
-  }
-  return {loft,mesh}
-}
 function ellipsoid(s,p,r,h,base,top,steps=6,sides=9){
   s.loft(steps,sides,(t,u,v,a,add)=>{
     const w=2*r*sqrt(t*(1-t))
@@ -348,45 +301,59 @@ function stem(s,part,i,kind,count){
 // The fabric follows the narrow waist below the lip, leaving the ceramic
 // flower relief visible between the two ribbon ends.
 function bow(s,hex){
-  const satin=colour(hex)
-  const trim=mix(satin,colour(0xffebbb),.38)
-  const centre=V(0,.767,.337)
+  const satin=colour(hex),trim=mix(satin,colour(0xffebba),.76)
+  const lining=mix(satin,colour(0x512032),.41)
+  const centre=V(0,.775,.376)
+  const fabric=(u,front)=>mix(lining,satin,front).lerp(trim,ease(abs(u),.886,.98)*.81)
   // A closed annulus around the neck, with the hollow mouth left clear.
-  s.loft(52,20,(t,u,v,a,add)=>{
-    const y=Math.sign(v)*pow(abs(v),.42)
+  s.loft(38,16,(t,u,v,a,add)=>{
+    const y=Math.sign(v)*pow(abs(v),.54)
     const r=.295+.021*y*y+.012*Math.sign(u)*pow(abs(u),.52)
-    add(V(r*cos(tau*t),.763+.047*y,r*sin(tau*t)+.004),
-      mix(satin,trim,ease(abs(y),.87,.99)),.87+.069*u)
+    add(V(r*cos(tau*t),.763+.047*y,r*sin(tau*t)+.004),fabric(y,.79),.86+.104*u)
   },true)
   for(const sign of [-1,1]){
+    // The front and return folds of each loop share a single closed strip.
+    // Gather the cloth near the knot and let the rolls relax at the outer rim.
     const loop=new T.CatmullRomCurve3([
-      centre,V(.139*sign,.811,.392),V(.278*sign,.849,.337),
-      V(.316*sign,.855,.264),V(.273*sign,.822,.224),
-      V(.159*sign,.775,.259),centre
+      centre,V(.14*sign,.791,.454),V(.265*sign,.82,.412),
+      V(.335*sign,.848,.342),V(.324*sign,.865,.27),
+      V(.263*sign,.839,.254),V(.139*sign,.799,.341),centre
     ])
     let mid,w,n
-    s.loft(24,16,(t,u,v,a,add)=>{
+    s.loft(24,24,(t,u,v,a,add)=>{
       if(!a){
         mid=loop.getPoint(t)
         const tangent=loop.getTangent(t)
-        w=V(0,1,0).addScaledVector(tangent,-tangent.y).normalize().applyAxisAngle(tangent,sign*(.25-.67*t))
+        w=V(0,1,0).addScaledVector(tangent,-tangent.y).normalize()
+        w.applyAxisAngle(tangent,sign*(.22-.46*t))
         n=V().crossVectors(tangent,w)
       }
-      const stretch=pow(sin(PI*t),.61)
-      const p=mid.clone().addScaledVector(w,u*.106*stretch)
-      p.addScaledVector(n,(.016*v+.025*(u*u-.5))*stretch)
-      add(p,mix(satin,trim,ease(abs(u),.82,1)),.73+.36*sin(t*PI)+.09*v)
+      const width=pow(sin(PI*t),.77),fold=cos(u*PI*2+.53*sign)
+      const gather=1-.83*ease(t,.13,.434)
+      const p=mid.clone().addScaledVector(w,u*.137*width)
+      p.addScaledVector(n,(.014*v+sign*(.039*u*u+.021*fold*gather))*width)
+      const front=1-ease(t,.39,.64)
+      add(p,fabric(u,front),.76+.33*width+.21*fold*gather+.063*v*sign)
     })
-    s.loft(18,16,(t,u,v,a,add)=>{
-      const w=ease(t,0,.195)*(1-ease(t,.937,1))
-      const x=sign*(.057+.159*t)+u*.064*w
-      const y=.765-.201*t-.041*abs(u)*w*t*t
-      const z=.339+.115*t-.037*sin(PI*t)+w*(.015*v-.014*u*u)
-      add(V(x,y,z),mix(satin,trim,ease(abs(u),.78,1)),.86+.148*t)
+    // Splayed fishtail ends wrap around the ceramic shoulder. The changing
+    // radius leaves room for the raised flower on the front of the vase.
+    s.loft(15,20,(t,u,v,a,add)=>{
+      const w=ease(t,0,.21)*(1-ease(t,.986,1))
+      const x=sign*(.046+.213*ease(t,0,.95))+.071*u*w
+      const y=.778-.208*t-.049*abs(u)*w*t*t+.008*sign*t
+      const r=.347+.132*ease(.79-y,.021,.286)+.016*sin(t*PI)+w*(.011*v-.01*cos(u*PI))
+      add(V(x,y,sqrt(r*r-x*x)),fabric(u,1),.76+.2*t+.089*v-.081*cos(u*PI))
     })
   }
-  ellipsoid(s,V(0,.768,.383),.098,.079,satin,mix(satin,trim,.213),10,18)
-  ellipsoid(s,V(0,.774,.451),.044,.031,colour(0xbf691b),colour(0xffda75),9,16)
+  // A gathered centre with a little gold-set pearl.
+  s.loft(12,16,(t,u,v,a,add)=>{
+    const w=pow(4*t*(1-t),.24),edge=abs(2*t-1)
+    const fold=1-.085*ease(edge,.46,.75)+.092*ease(edge,.75,.93)
+    const p=V((2*t-1)*.078,.778+u*.099*w*fold,.385+v*.091*w*fold)
+    add(p,mix(satin,trim,.18*ease(edge,.61,.91)),.74+.15*v+.088*cos(t*tau*2))
+  })
+  ellipsoid(s,V(0,.778,.472),.049,.022,colour(0xb76222),colour(0xffcd67),6,14)
+  ellipsoid(s,V(0,.779,.487),.033,.023,colour(0xffb14d),colour(0xfff8c9),6,12)
 }
 
 export function flowerArrangement(stems,ribbonColour){

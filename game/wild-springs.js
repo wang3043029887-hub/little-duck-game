@@ -1,21 +1,12 @@
 import * as T from 'three'
 import {hillside,poolRadius} from './wild-trails.mjs?v=1'
 import {sound} from './sound.js'
+import {springBank} from './wild-pond.js'
+import {carve,daisy,leaf} from './wild-craft.js'
 
 const {sin,cos,PI}=Math
-const ball=new T.SphereGeometry(1,14,10)
-const cord=new T.CylinderGeometry(1,1,1,9)
-const paint=new Map()
-function add(parent,c,x,y,z,w,h,d,shape=ball){
-  if(!paint.has(c))paint.set(c,new T.MeshStandardMaterial({color:c,roughness:.68}))
-  const mesh=new T.Mesh(shape,paint.get(c))
-  mesh.scale.set(w,h,d)
-  mesh.position.set(x,y,z)
-  mesh.castShadow=true
-  mesh.receiveShadow=true
-  parent.add(mesh)
-  return mesh
-}
+const ball=new T.SphereGeometry(1,10,7)
+const bellLoop=new T.TorusGeometry(.052,.013,6,16)
 
 function water(geometry,time,fragment){
   const material=new T.ShaderMaterial({
@@ -51,82 +42,64 @@ function spring(scene,walks){
     if(r>1.)discard;
     float wave=sin(p.y*78.+time*1.5+2.*sin(p.x*8.+time));
     float glitter=smoothstep(.92,1.,wave)*smoothstep(.5,.94,cos(14.*p.x+time+10.*p.y));
-    vec3 col=mix(vec3(.021,.36,.52),vec3(.19,.81,.68),smoothstep(.18,.97,r));
+    vec3 col=mix(vec3(.048,.325,.426),vec3(.261,.672,.56),smoothstep(.18,.97,r));
     float ripple=length((p-vec2(0.,.5))*vec2(1.,1.42));
-    col+=.019*wave+.46*glitter+.34*smoothstep(.9,.99,r);
-    col+=.29*(1.-smoothstep(.1,.85,ripple))*smoothstep(.77,1.,sin(ripple*34.-time*4.));
+    col+=.012*wave+.31*glitter+.24*smoothstep(.91,.99,r);
+    col+=.244*(1.-smoothstep(.1,.85,ripple))*smoothstep(.77,1.,sin(ripple*34.-time*4.));
+    col+=vec3(.071,.106,.116)*(1.-smoothstep(.25,.52,ripple));
   `)
   pond.position.set(19,.937,-30.5)
   group.add(pond)
 
-  for(let i=0;i<44;i++){
-    const a=i*PI/22, x=19+4.93*cos(a),z=-30.5+3.78*sin(a)
-    if(Math.abs(cos(a))<.41)continue
-    const size=.14+.22*(1+cos(i*3.64))
-    add(group,i%2?0x9b9981:0xc0b398,x,hillside(x,z)-.05,z,size,size*.65,size*.72).rotation.y=a
-  }
-
-  for(const side of [-1,1]){
-    for(let i=0;i<3;i++){
-      const x=19+side*(1.66+i*.93),z=-34-i*.17,y=1.8-i*.28+side*.16*cos(i*3)
-      add(group,i%2?0x928976:0xaba494,x,2.01,z,1.06,y,1.14)
-      add(group,0x91bb47,x,1.94+y,z,.79,.24,.8)
-      add(group,0x96a770,x+.24,1,z+1,.72,.64,.61)
-      add(group,0xbbc45d,x+.57,1.14,z+.85,.58,.54,.5)
-      walks.block(x,z,.98)
-    }
+  const shore=springBank(group)
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+    walks.block(19+side*(1.66+i*.93),-34-i*.17,.98)
   }
   walks.block(19,-33.78,1.82)
-  add(group,0x918d78,19,2.56,-34.74,2.35,1.64,1.12)
   const fall=new T.PlaneGeometry(1,1,28,30)
   const pos=fall.attributes.position
   for(let i=0;i<pos.count;i++){
     const u=pos.getX(i)*2, v=pos.getY(i)+.5
-    pos.setXYZ(i,u*(1.21+.086*sin(v*5+u)+.37*(1-v)),.86+3.71*v,
-      1.09*(1-v)-1.52*v**9+.062*sin(u*13))
+    pos.setXYZ(i,u*(1.12+.059*sin(v*5+u)+.36*(1-v))+.094*sin(4*v),.86+3.71*v,
+      1.09*(1-v)-1.81*v**8+.071*sin(u*12+v)+.038*cos(u*21))
   }
   const cascade=water(fall,time,`
-    float x=v.x,y=v.y;
-    float stream=sin(53.*x+1.1*sin(18.*x+y*3.))*.5+.5;
-    float foam=smoothstep(.83,1.,sin(97.*x))*.38+smoothstep(.67,.99,stream)*.26;
-    float streak=smoothstep(.76,.99,sin(13.*y+time*5.+12.*sin(5.*x)));
-    vec3 col=mix(vec3(.12,.59,.81),vec3(.52,.91,1.),.25+.48*stream+.2*cos(x*32.));
-    col+=foam+.27*streak*stream+.33*pow(abs(2.*x-1.),6.)+.48*pow(abs(2.*y-1.),5.);
+    float y=v.y,x=v.x+.007*sin(6.*y+2.*time+18.*v.x);
+    float phase=13.*y+time*5.;
+    float streak=smoothstep(.6,.99,sin(phase+9.*sin(7.*x)));
+    float stream=.5+.5*sin(33.*x+1.2*sin(18.*x+y*3.));
+    float spray=smoothstep(.86,1.,sin(91.*x+sin(3.*y+phase*.27)));
+    vec3 col=mix(vec3(.102,.44,.571),vec3(.516,.808,.861),.25+.54*stream+.145*cos(x*27.));
+    col+=(.16+.19*streak)*spray+.156*streak*stream;
+    col=mix(col,vec3(.82,.978,.976),.81*pow(abs(2.*v.x-1.),8.)+.72*pow(abs(2.*y-1.),5.));
   `)
   cascade.position.set(19,0,-33.35)
   group.add(cascade)
 
-  const froth=new T.InstancedMesh(ball,new T.MeshLambertMaterial({color:0xdffffc}),48)
+  const froth=new T.InstancedMesh(ball,new T.MeshLambertMaterial({color:0xd8f5f5}),64)
   froth.frustumCulled=false
   group.add(froth)
   const pose=new T.Object3D()
-  const pad=new T.CylinderGeometry(1,1,.04,24,1,false,0,5.8)
-  for(const [x,z,r] of [[16.2,-30,.44],[15.55,-29.5,.28],[16.75,-29.56,.25],[21.8,-29.7,.5],[22.3,-30.44,.28],[21.3,-28.97,.26]]){
-    add(group,0x50ae6b,x,.965,z,r,1,r,pad).rotation.y=x
-    if(r<.4)continue
-    for(let i=0;i<7;i++){
-      const a=i*PI*2/7
-      const petal=add(group,i%2?0xff95aa:0xffc3ba,x+.11*cos(a),1.06,z+.11*sin(a),.081,.16,.072)
-      petal.rotation.set(.73,PI/2-a,0,'YXZ')
-    }
-    add(group,0xffbe2e,x,1.105,z,.09,.08,.09)
-  }
+  // The player ripple stays independent of the static lily pads.
   const ripple=new T.Mesh(new T.RingGeometry(.93,1,44),new T.MeshBasicMaterial({color:0xfffee7,transparent:true,depthWrite:false}))
   ripple.rotation.x=-PI/2
   group.add(ripple)
   return (t,p)=>{
-    group.visible=(p.x-19)**2+(p.z+30)**2<55**2
+    const distance2=(p.x-19)**2+(p.z+30)**2
+    group.visible=distance2<55**2
     if(!group.visible)return
+    shore.visible=distance2<28**2
     time.value=t
-    for(let i=0;i<48;i++){
+    for(let i=0;i<froth.count;i++){
       const a=i*2.4,f=(i*.627+t*1.32)%1
-      const bubble=i<21
+      const bubble=i<32
       if(bubble){
-        pose.position.set(19+1.56*cos(a),1+.051*sin(a+t*4),-32.16+.29*sin(a))
-        pose.scale.setScalar(.27+.085*cos(i*7+t*3))
+        const r=.169+.114*cos(i*7+t*3)
+        pose.position.set(19+1.43*cos(a),.975+.055*sin(a+t*4),-32.18+.207*sin(a))
+        pose.scale.set(r*1.46,r*(.64+.24*sin(7*a)),r)
       }else{
-        pose.position.set(19+sin(a)*(1.3+f*.45),1+f*(1-f)*2.17,-32.24+f*(.5+.48*cos(a)))
-        pose.scale.setScalar(.065*(1-f))
+        pose.position.set(19+sin(a)*(1.22+f*.5),1+f*(1-f)*(1.52+.85*cos(a*3)),-32.24+f*(.51+.44*cos(a)))
+        pose.scale.setScalar(.057*(1-f))
       }
       pose.updateMatrix()
       froth.setMatrixAt(i,pose.matrix)
@@ -144,25 +117,44 @@ function bells(scene){
   const group=new T.Group()
   scene.add(group)
   group.position.set(-2.1,hillside(-2.1,-48.8),-48.8)
-  const bell=new T.LatheGeometry([[.015,.175],[.085,.15],[.145,.084],[.166,-.045],[.2,-.11],[.18,-.135],[.01,-.135]].map(([a,b])=>new T.Vector2(a,b)),28)
-  const band=new T.TorusGeometry(.188,.021,8,22)
   const chimes=[]
-  for(const [x,z,y,c] of [[-1.38,1.16,1.95,0xff8370],[1.26,1.69,2.14,0x65ced5],[2.46,.4,1.82,0xff8961],[.52,-1.76,1.84,0x78cfd2],[-1.65,-.88,2.32,0xffbc42]]){
-    const chime=new T.Group()
-    chime.position.set(x,y,z)
+  const colours=[0xe88677,0x5bbcb0,0xf1b351]
+  for(const [x,z,y,note] of [[-1.38,1.16,1.95,0],[1.26,1.69,1.967,1],
+    [2.46,.4,1.82,0],[.83,-1.76,1.84,1],[-2.25,-.88,2.18,2]]){
+    const chime=new T.Group(),tag=new T.Group(),c=colours[note]
+    const length=2.12,gold=0xfcd384
+    // The cord hinges at the branch, not at the bell. Outer wall and inner
+    // cup have opposite winding so the suspension cord never shows through.
+    chime.position.set(x,y+length,z)
     group.add(chime)
-    add(chime,0xb24d29,0,1.06,0,.015,2.12,.015,cord)
-    add(chime,c,0,0,0,1,1,1,bell)
-    add(chime,0xffe595,0,-.116,0,1,1,1,band).rotation.x=PI/2
-    add(chime,0xffbe2a,0,.21,0,.054,.054,.054)
-    add(chime,0xffb529,0,-.18,0,.053,.052,.053)
-    add(chime,0xb44c2f,0,-.27,0,.009,.16,.009,cord)
-    const tag=new T.Group()
-    tag.position.y=-.335
+    const brass=carve(chime,'风铃 · 珐琅铃身',.37)
+    const body=brass.at(0,-length,0)
+    body.bar(0x995438,[0,.264,0],[0,length,0],.012)
+    body.add(bellLoop,gold,0,.232,0)
+    body.cylinder(0xc68038,0,.182,0,.058,.046)
+    body.lathe(c,[[0,.136],[.086,.095],[.144,.018],[.177,-.109],[.197,-.129],
+      [.214,-.101],[.192,-.059],[.174,.035],[.15,.112],[.092,.166],[0,.19]],0,1,0,0,24)
+    body.lathe(gold,[[.181,-.136],[.207,-.138],[.223,-.126],[.225,-.104],[.21,-.088],[.2,-.087]],0,1,0,0,24)
+    body.lathe(gold,[[.144,.122],[.14,.136],[.122,.148]],0,1,0,0,24)
+    body.bar(0x9a5034,[0,.139,0],[0,-.361,0],.011)
+    body.bead(0xf2ac4c,0,-.198,0,.059)
+    body.ball(0xfff4ce,-.103,.058,.124,.019,.037,.016,-.46,0,-.59)
+    // Match the flower, paired leaves and sun on the three playable chimes.
+    if(note===0)daisy(body.at(0,.008,.184),.068,0xfffae5,6)
+    else if(note===1){
+      for(const d of [-1,1])body.add(leaf,0xf2ffc5,d*.029,.003,.181,.029,.068,.029,0,-.12,-d*.6)
+    }else body.bead(0xfff4c9,0,.012,.172,.049)
+    brass.finish()
+
+    tag.position.y=-length-.336
     chime.add(tag)
-    add(tag,0xffefbd,0,-.166,0,.147,.33,.025,new T.BoxGeometry())
-    add(tag,c,0,-.132,0,.049,.05,.025)
-    add(tag,c,0,-.275,0,.069,.015,.021)
+    const strip=carve(tag,'风铃 · 许愿笺')
+    strip.box(0xffefc8,0,-.179,0,.158,.354,.018,.008)
+    strip.cylinder(0xb97743,0,-.028,0,.016,.026,PI/2)
+    strip.cylinder(c,0,-.159,0,.047,.023,PI/2)
+    strip.cylinder(gold,0,-.159,0,.021,.028,PI/2)
+    strip.box(c,0,-.306,0,.146,.026,.021,.006)
+    strip.finish()
     chimes.push({chime,tag})
   }
   let near=false

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN" data-release="2026.12.29.2">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e9f4ef">
+<title>小牙 · 同网试玩</title>
+<link rel="icon" href="manor/xiaoya.png">
+<link rel="stylesheet" href="quality-choice.css">
+<link rel="stylesheet" href="phone.css">
+<script type="module" src="phone.js"></script>
+</head>
+<body>
+<svg hidden aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.8Q6 2 9 3.6L21 11q1.5 1 0 2L9 20.4Q6 22 6 19.2Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-mobile" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" fill="#efc773"/><rect x="8.5" y="5" width="7" height="12" rx="1" fill="#fbf6df" stroke-width="1.2"/><path d="M11 19.5h2"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-7 7 7-7 7"/></symbol>
+ <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 18a10 10 0 1 1 20 0" fill="#c1e1cf"/><path d="m12 16 5-7M6 10l1 1m5-5v2"/><circle cx="12" cy="16" r="2.4" fill="#fff1cf"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5q-.2-2-3-2H6Q3 3 3 6v6q0 3 2 3"/></symbol>
+ <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6 14 0m-11 4q4-3.5 8 0"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v3q0 3 3 3h10q3 0 3-3v-3"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path fill="#ffd788" d="M2 12 12 3l10 9M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+</svg>
+<div id="lobby">
+ <header>
+  <a class="brand" href="heya.html" aria-label="小牙完整版"><img src="manor/xiaoya.png" width="46" height="46" alt="">Heya</a>
+  <span><svg class="icon"><use href="#i-wifi"/></svg><b id="connection">本机试玩</b></span>
+ </header>
+ <main>
+  <section class="left">
+   <div class="lead">
+    <h1>和小牙一起玩</h1>
+    <p>从小镇出发，或者约朋友一起挑战三岛精英。</p>
+   </div>
+   <div class="links">
+    <a class="primary" href="heya.html"><svg class="icon"><use href="#i-play"/></svg>Play</a>
+    <a id="duo" href="hammer.html?from=town&amp;pair=open"><span class="ducks"><img src="manor/xiaoya.png" alt=""><img src="manor/xiaoya.png" alt=""></span>双人精英</a>
+   </div>
+   <div class="setup">
+    <h2><svg class="icon"><use href="#i-pulse"/></svg>画质</h2>
+    <div data-quality-choice></div>
+    <button type="button" id="measure"><span>测一测</span><small>4 个场景</small><svg class="icon"><use href="#i-arrow"/></svg></button>
+   </div>
+  </section>
+  <section class="ticket" id="ticket">
+   <div class="binding"></div>
+   <h2><svg class="icon"><use href="#i-mobile"/></svg><span id="qrtitle">用手机玩</span></h2>
+   <div id="post">
+    <div id="sample" aria-hidden="true"><div><img src="manor/xiaoya.png" alt="" width="92" height="92"></div></div>
+    <svg id="code" class="code" role="img" aria-label="在另一台设备扫码打开同网试玩" hidden></svg>
+    <div id="invite" hidden><code id="address"></code><button type="button" id="copy" title="复制同网地址" aria-label="复制同网地址"><svg class="icon"><use href="#i-share"/></svg></button></div>
+    <p id="how">电脑和手机连同一个 Wi-Fi，在电脑上双击 <b>启动手机试玩.cmd</b>，然后用手机扫新窗口里的码。</p>
+   </div>
+   <button type="button" id="expand" aria-controls="post" aria-expanded="false" hidden>邀请朋友</button>
+   <div class="perforation"></div>
+   <p class="guide" id="room-guide">两人打开同一地址，选「双人精英」。一人建房，另一人输入六位房间码加入。双方都点「准备」。</p>
+  </section>
+  <section id="report" hidden aria-labelledby="report-name" tabindex="-1">
+   <div class="heading"><h2 id="report-name">这台设备的表现</h2><button id="download" type="button"><svg class="icon"><use href="#i-download"/></svg>保存结果</button></div>
+   <p id="summary"></p>
+   <div class="results" id="results"></div>
+   <small>只测各场景的初始画面，实战时可能不同。慢帧用时取第 95 百分位。切到后台时暂停采样。</small>
+  </section>
+  <p class="foot" id="foot">测试结果只留在本页。更换地址后存档分开，原进度可通过手帐的旅行箱带过来。</p>
+ </main>
+</div>
+<section id="test" aria-label="场景实测" hidden>
+ <div id="field"></div>
+ <div class="strip"><strong id="stage"></strong><div><span id="measure-note" role="status"></span><progress id="meter" max="4" value="0"></progress></div><button type="button" id="stop">停止</button></div>
+</section>
+<noscript>请开启浏览器的 JavaScript 功能，再重新打开页面。</noscript>
+</body>
+</html>

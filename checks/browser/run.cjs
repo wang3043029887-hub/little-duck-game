@@ -26,9 +26,26 @@ async function main(){
       if(i===99)throw Error('Game server failed to start')
       await delay(100)
     }
-    for(const name of ['start','routes','town','legacy','cake']){
-      const result=spawnSync(process.execPath,[path.join(__dirname,name+'.cjs')],{
-        cwd:root,env:{...process.env,SITE:site},stdio:'inherit',windowsHide:true,timeout:180000})
+    const fair=process.argv.includes('--fair')
+    const hammer=process.argv.includes('--hammer')
+    const pair=process.argv.includes('--pair')
+    const phone=process.argv.includes('--phone')
+    const core=![fair,hammer,pair,phone].some(Boolean)
+    const checks=core?['hammer-menu','start','routes','town','legacy','cake']:[]
+    if(core&&process.argv.includes('--extended'))checks.push('arrival','explore','journal','postcard','delivery','recovery','lantern','journey','complete-trip')
+    if(core&&process.argv.includes('--models'))checks.push('crafts-art','wild-art','manor-art','street-detail','home-shelf')
+    if(fair)checks.push('fair-all','fair-street','fair-layout','fair-visitors','fair-recovery')
+    if(hammer)checks.push('hammer-menu','arena','hammer')
+    if(pair)checks.push('hammer-pair','keepsake-trip','hammer-screen')
+    if(phone)checks.push('phone','device-quality')
+    for(const name of checks){
+      console.log('Checking '+name)
+      const args=[path.join(__dirname,name+'.cjs')]
+      if(name==='device-quality')args.push('--hammer')
+      if(name==='phone'&&process.argv.includes('--full'))args.push('--full')
+      const result=spawnSync(process.execPath,args,{
+        cwd:root,env:{...process.env,SITE:site},stdio:'inherit',windowsHide:true,
+        timeout:!core?1800000:['home-shelf','journal','explore','delivery','wild-art','lantern','journey','complete-trip'].includes(name)?480000:180000})
       if(result.status!==0)throw result.error||Error('Failed: '+name)
     }
     console.log('Browser checks passed')

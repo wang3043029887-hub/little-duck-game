@@ -1,3 +1,4 @@
+import {measuringScene} from './device-quality.mjs'
 import {icon} from './town-icons.js'
 import {fishTypes} from './wild-play.mjs?v=1'
 import {bookKey,chapters,tasks,taskFor,taskPage,nextPage,chapterDone,allDone,unlocked,
@@ -65,9 +66,11 @@ function fishPage(data){
         '</span><em>'+paint(i<2?'gate':'mountain')+icon('right')+'</em></span></button>'
     }).join('')+'</div><p class="book-hint">咬钩时按 F 提竿。按住收线，松开放线，让指针留在绿区。</p></div>'
 }
-export function createBook({area,prepare,go,obstacle=()=>'',equip}){
+export function createBook({area,prepare,go,obstacle=()=>'',equip,lantern,travel,openCase}){
+  const pages=lantern?[...pageNames,'星灯']:pageNames
+  let stopPreview,lightNew=false
   let data=getBook(),page=nextPage(data),fresh=false,timer,explain=false
-  if(data.stamps.length)storeBook(data)
+  if(!measuringScene&&data.stamps.length)storeBook(data)
   const open=document.createElement('button'),panel=document.createElement('dialog')
   open.type='button'
   open.id='outing-open'
@@ -84,11 +87,13 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
   notice.setAttribute('role','status')
   document.body.append(open,panel,notice)
   function update(){
+    lightNew=!!lantern?.refresh(data)
     open.innerHTML=paint('book')+'<kbd>J</kbd>'
-    open.classList.toggle('fresh',!data.seen || fresh)
+    open.classList.toggle('fresh',!data.seen || fresh || lightNew)
   }
   update()
   function render(){
+    stopPreview?.();stopPreview=null
     const focus=panel.contains(document.activeElement)?document.activeElement.dataset.page:undefined
     const stop=obstacle()
     const full=allDone(data)
@@ -97,15 +102,26 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
     panel.classList.toggle('explain',explain)
     panel.innerHTML='<div class="notebook"><div class="book-head"><h1 id="book-title" aria-label="散步手帐">'+paint('book')+'手帐</h1>'+
       '<span title="印章">'+data.stamps.length+' / '+tasks.length+'</span>'+
+      (openCase?'<button data-case aria-label="旅行箱，导出或导入存档" title="旅行箱 · 存档">'+paint('suitcase')+'<small>存档</small></button>':'')+
       '<button data-help aria-label="手帐说明" title="手帐说明" aria-pressed="'+explain+'">'+icon('help')+'</button>'+
       '<button data-close aria-label="收起手帐" title="收起手帐 (Esc)">'+icon('close')+'</button></div>'+
-      '<div class="book-tabs">'+pageNames.map((label,i)=>'<button data-page="'+i+'" aria-label="'+label+'" aria-pressed="'+(page===i)+'">'+paint(chapterMarks[i])+label+
-      (chapterDone(data,i)?'<b>'+icon('tick')+'</b>':'')+'</button>').join('')+'</div>'+
-      '<section class="open-pages">'+(page===3?fishPage(data):chapter(data,page))+'</section>'+
+      '<div class="book-tabs">'+pages.map((label,i)=>'<button data-page="'+i+'" aria-label="'+label+'" aria-pressed="'+(page===i)+'">'+paint(chapterMarks[i]||'lantern')+label+
+      (chapterDone(data,i)?'<b>'+icon('tick')+'</b>':i===4&&lightNew?'<i data-light></i>':'')+'</button>').join('')+'</div>'+
+      '<section class="open-pages">'+(page===4?'':page===3?fishPage(data):chapter(data,page))+'</section>'+
       '<div class="book-foot">'+(stop?'<small>'+stop+'</small>':full?
         '<button data-equip title="'+equipName+'" aria-label="'+equipName+'">'+paint('star')+(data.star?'摘下':'戴上')+'</button>':
         '<div class="stars" title="'+hint+'">'+tasks.map(t=>'<i class="'+(unlocked(data,t.id)?'lit':'')+'"></i>').join('')+paint('star')+'</div>')+
       '<small class="book-hint">'+hint+'</small></div></div>'
+    if(page===4){
+      stopPreview=lantern.mount(panel,data,route=>{
+        panel.close()
+        const task=taskFor(route)
+        if(task)go(task,taskPage(task.id))
+        else travel(route)
+        sound('on')
+      })
+      update()
+    }
     if(stop)for(const b of panel.querySelectorAll('[data-trip]'))b.disabled=true
     if(focus!==undefined)panel.querySelector('[data-page="'+page+'"]')?.focus({preventScroll:true})
   }
@@ -132,7 +148,7 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
   function toggle(index){
     if(panel.open){panel.close();return}
     if(prepare()===false)return
-    if(Number.isInteger(index))page=index
+    if(Number.isInteger(index)&&pages[index])page=index
     else if(!fresh && !data.seen && area==='wild')page=1
     fresh=false
     data.seen=true
@@ -144,7 +160,13 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
     if(parent!==window)parent.postMessage({type:'heya-studio',active:true},location.origin)
   }
   open.onclick=()=>toggle()
+  // The town's renderer can resume as soon as the dialog starts closing.
+  panel.addEventListener('beforetoggle',e=>{
+    if(e.newState==='closed'){stopPreview?.();stopPreview=null}
+  })
   panel.onclose=()=>{
+    if(panel.open)return
+    stopPreview?.();stopPreview=null
     open.blur()
     if(parent!==window)parent.postMessage({type:'heya-studio',active:false},location.origin)
   }
@@ -152,6 +174,14 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
     if(e.target===panel||e.target.closest('[data-close]')){panel.close();return}
     const b=e.target.closest('button')
     if(!b||b.disabled)return
+    if(b.hasAttribute('data-case')){
+      stopPreview?.();stopPreview=null
+      openCase(panel,()=>{
+        render()
+        panel.querySelector('[data-case]').focus({preventScroll:true})
+      })
+      return
+    }
     if(b.hasAttribute('data-help')){
       explain=!explain
       panel.classList.toggle('explain',explain)
@@ -172,17 +202,19 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
     }
     if(b.hasAttribute('data-equip')&&allDone(data)){
       data.star=!data.star
-      saveOutfit()
+      if(!saveOutfit())return
       sound(data.star?'buy':'off')
       panel.close()
     }
   }
   addEventListener('storage',e=>{
-    if(e.key!==bookKey)return
-    data=readBook(e.newValue)
-    equip(data.star)
+    if(e.key!==bookKey&&!lantern?.keys.includes(e.key))return
+    if(e.key===bookKey){
+      data=getBook()
+      equip(data.star)
+    }
     update()
-    if(panel.open)render()
+    if(panel.open&&!panel.querySelector('.journey'))render()
   })
   addEventListener('pageshow',e=>{
     if(e.persisted){
@@ -192,9 +224,14 @@ export function createBook({area,prepare,go,obstacle=()=>'',equip}){
     }
   })
   function saveOutfit(){
-    if(!storeBook(data))note('浏览器无法保存发夹状态')
+    if(!storeBook(data)){
+      data.star=!data.star
+      note('浏览器无法保存发夹状态')
+      return false
+    }
     equip(data.star)
+    return true
   }
-  return {toggle,earn,note,saveOutfit,get open(){return panel.open},get data(){return data},
+  return {toggle,earn,note,saveOutfit,refresh:update,get open(){return panel.open},get data(){return data},
     set hidden(v){open.hidden=v}}
 }

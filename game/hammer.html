@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd990">
+<title>小牙 · 星锤试炼</title>
+<link rel="icon" href="manor/xiaoya.png">
+<link rel="stylesheet" href="hammer/round.css">
+<link rel="stylesheet" href="hammer/pair.css">
+<link rel="stylesheet" href="arrival.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="小牙的星锤试炼。方向键或 WASD 移动，J 轻击，K 重击，空格闪避，L 彗星锤。按问号查看玩法。"></canvas>
+<div id="veil"></div>
+<main id="choice" hidden></main>
+<div id="combat" hidden>
+ <header id="status">
+  <div id="face"><img src="manor/xiaoya.png" alt="小牙"><div><div id="life" role="status"></div><div id="energy"></div></div></div>
+  <div id="foe"></div>
+  <div id="sys"></div>
+ </header>
+ <div id="stack" hidden><b></b><span>连击</span><i></i></div>
+ <div id="floaters"></div>
+ <div id="pair-hud" hidden>
+  <div id="pair-pal"></div>
+  <div id="pair-local" class="pair-tag"></div>
+  <div id="pair-ally" class="pair-tag"></div>
+  <div id="pair-link" role="status" hidden></div>
+  <div id="pair-count" role="status" hidden></div>
+ </div>
+ <div id="caption" role="status" hidden></div>
+ <div id="stick" aria-hidden="true"><i></i></div>
+ <div id="actions"></div>
+</div>
+<dialog aria-labelledby="sheet-title"></dialog>
+<div id="load" class="arrival" data-sky="hammer" role="status" aria-label="正在前往星锤试炼">
+ <div class="arrival-badge"><img src="manor/xiaoya.png" width="256" height="256" alt=""></div>
+ <strong>星锤试炼</strong><progress aria-label="场景加载进度" max="3"></progress>
+</div>
+<script type="module">
+import {startScene} from './startup.js'
+startScene(()=>import('./hammer/play.js'),'星锤试炼','#load')
+</script>
+</body></html>

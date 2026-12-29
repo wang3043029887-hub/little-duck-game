@@ -1,0 +1,58 @@
+/* The same quiet horizon connects the street, the meadow, the farm and the arena.
+   Only the scene owns the timing. There is no minimum wait or timer-driven progress. */
+body .arrival,body .arrival *{box-sizing:border-box}
+body :is(#loading,#status,#load).arrival:not([hidden]){
+ --top:#f5c89f;--mid:#ffe8bf;--accent:#a95642;--pale:#f8c371;
+ position:fixed;inset:0;isolation:isolate;z-index:140;display:grid;place-items:center;place-content:center;
+ width:100%;height:100%;padding:0 0 9vh;margin:0;gap:0;border:0;border-radius:0;box-shadow:none;transform:none;overflow:hidden;
+ background:radial-gradient(ellipse 60% 67% at 50% 46%,#fff9dfd6 0%,#fff9df00 95%),linear-gradient(var(--top),var(--mid) 59%,#fff0c7);
+ font:800 clamp(17px,2.85vmin,26px)/1.4 ui-rounded,"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+ color:#614638;letter-spacing:.12em;pointer-events:auto;user-select:none
+}
+body #status.arrival[data-sky=meadow]{--top:#98ceec;--mid:#e5f3ed;--pale:#9dd5d5;--accent:#397d86}
+body #load.arrival[data-sky=farm]{--top:#aadbc9;--mid:#eaf3cc;--pale:#a4d5a1;--accent:#41805d}
+body #load.arrival[data-sky=hammer]{--top:#aba9d5;--mid:#f6decf;--pale:#c1b7db;--accent:#70649a}
+.arrival:before,.arrival:after{content:"";position:absolute;pointer-events:none;z-index:-1}
+.arrival:before{
+ inset:0;background:
+ radial-gradient(ellipse 6vw 1.4vw at 11% 24%,#fff8e5 96%,transparent 100%),
+ radial-gradient(ellipse 3vw 2vw at 9% 23%,#fff8e5 96%,transparent 100%),
+ radial-gradient(ellipse 2.7vw 2.7vw at 12% 22%,#fff8e5 96%,transparent 100%),
+ radial-gradient(ellipse 7vw 1.75vw at 82% 36%,#fff8e5 96%,transparent 100%),
+ radial-gradient(ellipse 3vw 3.35vw at 80% 34%,#fff8e5 96%,transparent 100%),
+ radial-gradient(ellipse 2.9vw 2.6vw at 85% 35%,#fff8e5 96%,transparent 100%),
+ radial-gradient(circle 4vmin at 73% 19%,#fff8ce 95%,transparent 100%);
+ opacity:.8;animation:drift-heya 12s ease-in-out infinite alternate
+}
+.arrival:after{inset:auto 0 0;height:min(30vw,40vh);background:url("arrival.svg") center bottom/100% 100% no-repeat}
+body .arrival .arrival-badge{
+ position:relative;display:grid;place-items:center;
+ width:clamp(92px,21vmin,174px);aspect-ratio:1;margin-bottom:clamp(12px,2.9vmin,26px);border-radius:50%;
+ background:linear-gradient(#fffce9,#fff0c7);border:5px solid #fffdf0;box-shadow:0 0 0 2px var(--pale),0 5px 0 var(--pale),0 12px 27px #77441a1a
+}
+.arrival-badge:before{content:"";position:absolute;inset:4px;border:2px dashed var(--pale);border-radius:50%}
+body .arrival .arrival-badge img{position:relative;width:84%;height:auto;object-fit:contain;filter:drop-shadow(0 4px 2px #553b2030);animation:float-heya 2.2s ease-in-out infinite alternate}
+body .arrival strong{font:inherit;text-shadow:0 1px 0 #fff}
+body :is(#loading,#status,#load).arrival progress{
+ appearance:none;display:block;width:clamp(144px,27vmin,210px);height:12px;border:2px solid #fffcf2;background-color:#d8b77d4f;
+ border-radius:20px;overflow:hidden;box-shadow:0 2px 0 #70452125;margin-top:clamp(12px,2.2vmin,21px);accent-color:var(--accent)
+}
+.arrival progress::-webkit-progress-bar{background:transparent}
+.arrival progress::-webkit-progress-value{background:linear-gradient(90deg,var(--pale),var(--accent));border-radius:20px}
+.arrival progress::-moz-progress-bar{background:var(--accent);border-radius:20px}
+.arrival progress:indeterminate{background-image:linear-gradient(90deg,transparent 20%,var(--pale) 48%,transparent 80%);background-size:200% 100%;animation:shine-heya 1.6s linear infinite}
+@keyframes shine-heya{from{background-position:160% 0}to{background-position:-60% 0}}
+@keyframes float-heya{from{translate:0 1.5%}to{translate:0 -2%}}
+@keyframes drift-heya{from{translate:-1.5% 0}to{translate:2.5% 0}}
+@media(orientation:portrait){
+ .arrival:after{height:min(57vw,30vh)}
+ body .arrival .arrival-badge{width:clamp(106px,32vmin,174px)}
+ .arrival:before{scale:1.13 1.08}
+}
+@media(max-height:440px){
+ body :is(#loading,#status,#load).arrival:not([hidden]){padding-bottom:16vh}
+ body .arrival .arrival-badge{width:clamp(58px,27vh,94px);margin-bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ body .arrival:before,body .arrival .arrival-badge img,body .arrival progress:indeterminate{animation:none}
+}

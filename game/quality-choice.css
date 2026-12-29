@@ -1,0 +1,17 @@
+[data-quality-choice]{font:700 14px/1.45 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.quality-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#eee0ca;border:1px solid #73471d14;border-radius:18px;box-shadow:inset 0 2px 3px #6b461a10}
+.quality-choices button{font:inherit;color:#624a35;border:0;border-radius:14px;min-width:0;padding:5px 1px;display:flex;align-items:center;justify-content:center;gap:4px;background:none;min-height:39px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.quality-choices button:hover{background:#fff9ecb5}
+.quality-choices button[aria-pressed=true]{background:#27695d;color:#fffce7;box-shadow:0 2px 2px #1a483648,inset 0 2px 0 #ffffff20}
+.quality-choices button:focus-visible{outline:3px solid #e48426;outline-offset:1px}
+[data-quality-choice] small{display:block;font-weight:500;font-size:12px;color:#6c5a46;line-height:1.45;margin-top:7px}
+#turn-settings{max-height:calc(100svh - 118px);overflow:auto}
+#turn-settings [data-quality-choice]{border-top:1px dashed #dbbd88;padding-top:10px;margin-top:10px}
+#turn-settings [data-quality-choice]::before{content:"画质";font-size:13px;display:block;margin-bottom:6px}
+@media(max-height:470px){
+ #turn-settings{bottom:76px;max-height:calc(100svh - 90px);padding-block:8px}
+ #turn-settings [data-quality-choice]{margin-top:5px;padding-top:5px}
+ #turn-settings [data-quality-choice]::before{display:none}
+ #turn-settings [data-quality-choice] small{margin-top:3px}
+}
+@media(max-width:365px){.quality-choices button{font-size:12px;gap:3px}.quality-choices svg{width:18px;height:18px}}

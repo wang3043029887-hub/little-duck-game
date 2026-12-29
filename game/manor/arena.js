@@ -5,6 +5,7 @@ import {art} from './catalog.js'
 import {toyModel,enemyModel} from './party-art.js'
 import {getIsland} from './islands.js'
 import {crownQuest} from './crown.js'
+import {insideCrown,helperAtCrown,crownPoint,impactIn,stormRadius,waveReach,waveSpeed} from './team.mjs'
 import {shade,setAt} from './land.js'
 import * as R from './rules.mjs'
 import {within} from './walk.mjs'
@@ -64,7 +65,7 @@ export function createArena(s,api){
   const n=food==='bread'?12:10
   run={area,food,level:R.lands[area],wave:1,hp:n,max:n,time:0,cool:0,special:food==='soda'?100:28,support,key:Date.now(),waiting:false,
    damage:R.level(s,'workshop')===3?1.15:1,rate:1,perks:[],pulse:0,balls:0,hits:0,won:false,
-   inv:1.6,wait:0,elapsed:0,rarity:0,storm:5,kills:0,revive:0,over:false,shield:0}
+   inv:1.6,wait:0,elapsed:0,rarity:0,storm:5,kills:0,revive:0,over:false,crowns:[]}
   document.body.classList.add('combat')
   equip(s.toy)
   nextWave()
@@ -284,7 +285,7 @@ export function createArena(s,api){
    if(e.storm<=0){
     e.storm=1.95
     const m=floorRing(group,0xea624d,.68,true)
-    m.position.set(pos.x,.032,pos.z);m.scale.setScalar(1.86)
+    m.position.set(pos.x,.032,pos.z);m.scale.setScalar(stormRadius)
     explosions.push({m,ttl:1.5})
    }
    return
@@ -378,16 +379,16 @@ export function createArena(s,api){
   }
   for(let i=warning.length-1;i>=0;i--){
    const w=warning[i]
-   w.r+=dt*4.3;w.m.scale.setScalar(w.r)
+   w.r+=dt*waveSpeed;w.m.scale.setScalar(w.r)
    if(!w.hit&&Math.abs(dist(pos,w.m.position)-w.r)<.4&&pos.y<.25){w.hit=true;take(1)}
-   if(w.r>9.8){destroy(w.m);warning.splice(i,1)}
+   if(w.r>waveReach){destroy(w.m);warning.splice(i,1)}
   }
   for(let i=explosions.length-1;i>=0;i--){
    const x=explosions[i]
    x.ttl-=dt;x.m.material.opacity=.58+.22*cos(x.ttl*11)
    if(x.ttl<=0){
     const a=x.m.position
-    if(dist(a,pos)<1.86&&pos.y<.45)take(1)
+    if(dist(a,pos)<stormRadius&&pos.y<.45)take(1)
     castRing(a,0xff7989,2.36);burst(a.x,.26,a.z,[0xffbb4f,0xfebaee],16)
     destroy(x.m);explosions.splice(i,1)
    }
@@ -438,7 +439,7 @@ export function createArena(s,api){
   run.over=true;run.won=won
   const r=R.finish(s,run,won,run.time)
   run.reward=r.reward||{}
-  if(api.net?.host)api.net.send('play',{phase:'result',id:run.key,won})
+  if(api.net?.host)api.net.send('play',{phase:'result',id:run.key,won,crowns:run.crowns})
   api.save();release()
   if(won)sound('finish')
   api.open('prize')
@@ -457,7 +458,7 @@ export function createArena(s,api){
  function step(dt,time,input,paused){
   const p=run
   stamp=time
-  if(paused||p.over)return {speed:0,dir:null,ground:0,first:first||zoom}
+  if(paused||p.over||p.waiting)return {speed:0,dir:null,ground:0,first:first||zoom}
   p.time+=dt;p.elapsed+=dt;p.inv=Math.max(0,p.inv-dt)
   p.wait=Math.max(0,p.wait-dt);p.cool=Math.max(0,p.cool-dt)
   nerve=Math.max(0,nerve-dt*6.7)
@@ -466,7 +467,7 @@ export function createArena(s,api){
    p.storm=4.1
    for(const j of [-1,0,1]){
     const m=floorRing(group,0xe75192,.76,true)
-    m.position.set(pos.x+cos(yaw)*j*3.7,.03,pos.z-sin(yaw)*j*3.7);m.scale.setScalar(1.86)
+    m.position.set(pos.x+cos(yaw)*j*3.7,.03,pos.z-sin(yaw)*j*3.7);m.scale.setScalar(stormRadius)
     explosions.push({m,ttl:1.72})
    }
   }
@@ -483,19 +484,22 @@ export function createArena(s,api){
    }
   }else if(crown.goal){
    const v=crown.goal.clone().sub(pos);v.y=0
-   pos.addScaledVector(v.normalize(),speed*dt);moving=1
+   const length=v.length()
+   pos.addScaledVector(v.normalize(),Math.min(length,speed*dt));moving=length>.05?1:0
   }else{
    const v=cameraMovement(input,yaw)
    pos.x+=v.x*speed*dt;pos.z+=v.z*speed*dt
   }
   limit(pos)
   if(crown.foe){
-   const boss=crown.foe
-   if(crown.update(time)){
-    p.special=100
-    yaw=Math.atan2(pos.x-boss.p.x,pos.z-boss.p.z)
-    pitch=first?-.015:-.18
-    release();pointer.set(0,0)
+   crown.update(time)
+   if(!p.support){
+    const mine=insideCrown(pos,crown.at)
+    const helper=mine?null:helperAtCrown(api.net?.peers,p,crown.at)
+    if(mine||helper){
+     p.crowns.push(helper||api.net?.id||'solo')
+     recoverCrown(mine)
+    }
    }
   }
   follow(dt)
@@ -511,7 +515,7 @@ export function createArena(s,api){
    e.body.scale.y=e.size*(1+.042*sin(time*5+e.phase))
    e.shadeDisc.position.set(e.p.x,.024,e.p.z)
    if(!p.support)hop(e,time,dt)
-   else if(e.to)e.p.lerp(e.to,Math.min(1,dt*15))
+   else if(e.to){e.p.lerp(e.to,Math.min(1,dt*15));e.stun=Math.max(0,e.stun-dt)}
   }
   if(!p.over)tickEffects(dt)
   if(!p.support&&!p.over&&foes.length&&foes.every(e=>e.dead)){
@@ -522,6 +526,17 @@ export function createArena(s,api){
    }
   }
   return {speed:speed*moving,dir:yaw+PI/2,ground:0,first:first||zoom}
+ }
+ function recoverCrown(mine){
+  const boss=crown.foe
+  run.special=100
+  if(mine&&boss){
+   yaw=Math.atan2(pos.x-boss.p.x,pos.z-boss.p.z)
+   pitch=first?-.015:-.18
+   release();pointer.set(0,0)
+  }
+  if(!mine)toast('队友夺冠 · 大招已满')
+  crown.recover()
  }
  function orient(dx,dy){
   const sensitivity=turnSpeed*(mobile?.005:.0032)/(1+zoomMag*1.5)
@@ -615,6 +630,7 @@ export function createArena(s,api){
   pointer.set(0,0);release()
  })
  function key(code){
+  if(code==='KeyC')crown.follow()
   if(code==='KeyV')switchView()
   if(code==='KeyE')skill(false)
   if(code==='KeyQ')skill(true)
@@ -633,6 +649,8 @@ export function createArena(s,api){
   $('hud').innerHTML=`<div id="flinch"></div><div id="glass"></div><div id="cross"><i></i></div><div id="compass"></div>
    <div class="arena-health"><img src="manor/xiaoya.png" class="original-duck" alt="" draggable="false"><div><span id="hearts"></span><div class="charge"><i id="charge"></i></div></div></div>
    <div class="wavebox">${I('portal',29)} ${run.wave} / 3 <span></span> ${I('paw',25)} <b id="left"></b></div>
+   <div id="host-pause" role="status" hidden>等房主继续</div>
+   <button id="dodge" data-do="leap" aria-label="跳过落点或波纹 [空格]" aria-keyshortcuts="Space" hidden><b>跳</b></button>
    <div class="top-right">${element('perspective','rotate','切换视角 [V]','mini glass')+element('pause','settings','暂停 [Esc]','mini glass')}</div>
    <div class="equipment">${kit}</div>
    <div class="tech">${element('skill',s.hero,h.skill+' [E] · '+h.desc,'orb skill','<b>E</b>')+element('ult','star',h.ult+' [Q] · '+h.big,'orb ult','<b>Q</b>')+element('zoom','lens','切换开镜 [Z]','orb zoom','<b>Z</b>')+element('leap','paw','跳跃 [空格]','orb leap')+element('emit',s.toy,'释放泡泡','orb emit')}</div>
@@ -668,7 +686,16 @@ export function createArena(s,api){
   cross.classList.toggle('charging',fire&&s.toy==='star')
   $('glass').style.opacity=zoomMag>.03?String(zoomMag):'0'
   $('flinch').style.opacity=String(blink*1.6)
-  $('fight-hint').hidden=p.time>6||zoom
+  $('host-pause').hidden=!p.waiting||p.over||!!api.ui.opened
+  const dodge=$('dodge')
+  const eta=p.support||p.over||api.ui.opened?Infinity:impactIn(pos,p.inv,foes,explosions,warning)
+  dodge.hidden=eta>.93
+  if(!dodge.hidden){
+   dodge.style.setProperty('--soon',Math.round((1-eta/.93)*360)+'deg')
+   dodge.classList.toggle('now',eta<=.415)
+   dodge.firstChild.textContent=eta<=.415?'跳':'!'
+  }
+  $('fight-hint').hidden=p.time>6||zoom||!dodge.hidden||p.waiting
   const invis=[]
   for(const e of alive){
    const a=screen(e.p.x,e.p.y+e.rad*2.1+.16,e.p.z)
@@ -700,6 +727,8 @@ export function createArena(s,api){
   if(id==='pause')return dialog('settings','稍歇一会儿',`<div class="facts">
    <div class="help-row">${I('pop',32)}<b>泡泡</b><span>左键释放，右键开镜。星星镜按住蓄力</span></div>
    <div class="help-row">${I(s.hero,32)}<b>技能</b><span>E　${R.heroes[s.hero].skill}　　Q　${R.heroes[s.hero].ult}</span></div>
+    <div class="help-row">${I('paw',32)}<b>闪避</b><span>跑出红圈，或在「跳」亮起时轻点、按空格</span></div>
+    <div class="help-row">${I('trophy',32)}<b>夺冠</b><span>全队都能跑进金圈破盾。点王冠或按 C 追上它</span></div>
    <div class="help-row">${I('rotate',32)}<b>视角</b><span>按住中键拖动转向，F 锁定或释放鼠标，V 切换视角</span></div></div>
    <label class="turn-speed"></label>
    <div class="row">${pill('home','house','回庄园','cream')+pill('resume','check','继续')}</div>`)
@@ -735,18 +764,27 @@ export function createArena(s,api){
   if(!run||!active||run.support)return null
   return {area:run.area,id:run.key,wave:run.wave,time:run.time,hp:run.hp,max:run.max,kills:run.kills,
     waiting:!!api.ui.opened,over:run.over,won:run.won,shield:foes.indexOf(crown.foe),
+     crown:crown.foe?[crown.at.x,crown.at.z]:null,crowns:run.crowns,
     mobs:foes.map(e=>[e.id,e.p.x,e.p.y,e.p.z,e.body.rotation.y,e.hp,e.max,e.small])}
  }
  function receive(w){
   if(!run.support||run.over||!active||!Array.isArray(w.mobs)||w.mobs.length>28||!Number.isSafeInteger(w.id))return
-  if(!w.mobs.every(a=>Array.isArray(a)&&['puff','hopper','king'].includes(a[0])&&a.slice(1,7).every(n=>Number.isFinite(n)&&Math.abs(n)<10000)&&a[6]>0))return
+  if(run.synced&&w.id!==run.key)return
+  if(!w.mobs.every(a=>Array.isArray(a)&&a.length>=7&&['puff','hopper','king'].includes(a[0])&&a.slice(1,7).every(n=>Number.isFinite(n)&&Math.abs(n)<10000)&&a[6]>0))return
   if(w.wave!==run.wave||!run.synced){
    clearRound();run.wave=w.wave;run.synced=true;run.key=w.id;run.cool=0
    pos.set([0,2.8,-2.8,4.9][api.net.seat],0,7.2);yaw=0;pitch=first?-.065:-.155
    api.redraw()
   }
   run.waiting=!!w.waiting;run.hp=within(Number(w.hp)||0,0,14);run.max=within(Number(w.max)||10,1,14)
+  if(Array.isArray(w.crowns)&&w.crowns.length<=2&&w.crowns.length>run.crowns.length&&w.crowns.every(n=>typeof n==='string'&&n.length<=16)){
+   const mine=w.crowns.slice(run.crowns.length).includes(api.net.id)
+   run.crowns=w.crowns.slice()
+   if(mine)run.contributed=true
+   recoverCrown(mine)
+  }
   if(w.over){
+   crown.hide()
    run.over=true;run.won=w.won===true
    run.reward={}
    if(run.won&&(run.balls||run.contributed)){
@@ -768,6 +806,9 @@ export function createArena(s,api){
     burst(x,y+.7,z,[0xffdb7c,0xfff5be],12)
    }
   })
+  const boss=Number.isInteger(w.shield)&&foes[w.shield]
+  if(crown.foe&&crown.foe!==boss)crown.hide()
+  if(boss?.boss&&!boss.dead&&crownPoint(w.crown))crown.start(boss,w.crown)
  }
  function assist(p,kind,data){
   if(run.support||!active||run.over||api.ui.opened||data.id!==run.key||data.wave!==run.wave)return

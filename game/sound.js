@@ -1,3 +1,4 @@
+import {isMuted,setMuted,muteKey} from './preferences.mjs'
 let audio
 const notes = {
   chime0:[[523.25,0,.78],[1046.5,0,.31],[1569.75,.022,.14]],
@@ -21,7 +22,7 @@ toggle.style.cssText='position:fixed;display:grid;place-items:center;top:18px;ri
 if(document.querySelector('#town')) toggle.style.right='202px'
 
 function refresh(){
-  const muted=localStorage.getItem('duck-muted')==='yes'
+  const muted=isMuted()
   toggle.title=muted?'开启音效':'关闭音效'
   toggle.setAttribute('aria-label',toggle.title)
   toggle.querySelector('.waves').style.display=muted?'none':''
@@ -36,11 +37,13 @@ function unlock(){
 if(document.querySelector('#balance')){
   document.body.append(toggle)
   refresh()
+  addEventListener('storage',e=>{if(e.key===muteKey||e.key===null)refresh()})
+  addEventListener('pageshow',refresh)
   addEventListener('pointerdown',unlock)
   addEventListener('keydown',unlock)
 }
 toggle.onclick=()=>{
-  localStorage.setItem('duck-muted',refresh()?'no':'yes')
+  setMuted(!refresh())
   refresh()
   toggle.blur()
   sound('on')

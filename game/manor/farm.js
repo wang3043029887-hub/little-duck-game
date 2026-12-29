@@ -2,9 +2,12 @@ import * as T from 'three'
 import * as R from './rules.mjs'
 import {clay} from '../town-clay.js'
 import {makePath,within,dist,bounds} from './walk.mjs'
-import {plotModel,buildingModel} from './farm-art.js'
+import {plotModel,buildingModel,lightWindows} from './farm-art.js'
 import {farmLand,setAt,shade} from './land.js'
-import {player,camera,canvas,scene,scenery as root,gesture,burst,fov,screen,resetPose} from './view.js'
+import {createHarbor} from './harbor.js'
+import {createScenery} from './scenery.js'
+import {createWeather} from './weather.js'
+import {player,camera,canvas,scene,scenery as root,gesture,burst,fov,screen,resetPose,farmLight} from './view.js'
 import {cameraMovement,facingAngle,angleDelta} from '../movement.mjs'
 import {dragAngles} from '../controls.mjs?v=11'
 const {sin,cos,PI}=Math
@@ -40,8 +43,14 @@ const tileColors={hoe:0xf3c378,seed:0xadce48,sickle:0xffd951,water:0x6bddfd}
 const toArea=[.25,5.88]
 export function createFarm(s,api){
  const land=farmLand(root)
+ const harbor=createHarbor(root)
+ const decorate=createScenery(root)
+ const weather=createWeather(root,land.shrub)
  let walk=makePath(s)
- const homes={},plots=[],markers=[],moves=[],highlights=[],targets=[],spots=[],tweens=[]
+ const homes={},plots=[],moves=[],highlights=[],targets=[],spots=[],tweens=[]
+ const markers=new T.InstancedMesh(new T.CylinderGeometry(.063,.069,.185,7),new T.MeshLambertMaterial({color:0xc28244}),s.plots.length*4)
+ markers.name='plot-posts'
+ let emptyMask=-1
  let overview=false,placement=null,ghost,hover=null,turn,yaw=.22,angle=.665,zoom=18.8,distance=zoom,orbit=angle
  let destination=null,facing=null,current=null,nearby=null,wave=0,space=0,clock=0
  const pickRing=stamp(0xfffdb6)
@@ -52,18 +61,12 @@ export function createFarm(s,api){
  player.position.set(toArea[0],0,toArea[1]);player.scale.setScalar(1.46)
  player.rotation.y=-1.28
  function setup(){
+  root.add(markers)
   for(let j=0;j<20;j++){
    const [x,z]=field(j)
    const t=stamp(0xfff99e,.027);t.visible=false;t.renderOrder=3
    setAt(root,t,x,z,.245)
    highlights.push(t)
-   const a=new T.Group()
-   for(const sign of [-1,1])for(const side of [-1,1]){
-    const peg=new T.Mesh(new T.CylinderGeometry(.063,.069,.185,7),new T.MeshLambertMaterial({color:0xc28244}))
-    setAt(a,peg,.79*sign,.79*side,.077)
-   }
-   setAt(root,a,x,z,.001)
-   markers.push(a)
   }
   for(let i=0;i<R.lots.length;i++){
    const [x,z]=R.lots[i]
@@ -74,7 +77,7 @@ export function createFarm(s,api){
  function updateBuild(){
   for(const id of Object.keys(R.buildings)){
    const b=s.build[id]
-   if(!b)continue
+   if(!b){homes[id]?.removeFromParent();delete homes[id];continue}
    const [x,z]=R.lots[b.lot]
    if(homes[id]&&homes[id].userData.hash===JSON.stringify(b))continue
    homes[id]?.removeFromParent()
@@ -93,52 +96,75 @@ export function createFarm(s,api){
    targets.push({id,pos:[x,z],dest:[x+sin(b.rot*PI/2)*2.96,z+cos(b.rot*PI/2)*2.96],w:2.37,d:2.13,h:3.85,model:homes[id]})
   }
   targets.push({id:'portal',pos:R.portal,dest:[R.portal[0],R.portal[1]+1.64],w:2.08,d:.62,h:4.62,model:land.arch},
+   {id:'air',pos:R.airfield,dest:[R.airfield[0]+1.62,R.airfield[1]],w:1.22,d:1.04,h:4.26,model:harbor.air},
+   {id:'coop',pos:R.henhouse,dest:[R.henhouse[0]+1.93,R.henhouse[1]],w:1.44,d:1.01,h:1.68,model:harbor.coop},
    {id:'cart',pos:R.wagon,dest:[R.wagon[0]-.2,R.wagon[1]+1.34],w:1.09,d:.73,h:1.92,model:land.cart},
    {id:'well',pos:R.well,dest:[R.well[0]+1.1,R.well[1]],w:.74,d:.66,h:1.74,model:land.spring},
    {id:'wild',pos:R.wild,dest:[R.wild[0]+.55,R.wild[1]+.55],w:.92,d:.7,h:2,model:land.trail})
   R.trees.forEach(([x,z],i)=>targets.push({id:'tree',i,pos:[x,z],dest:[x+(x>=0?-1:1)*1.1,z],w:1.12,d:1,h:3.12,model:land.shrub[i]}))
  }
  function updateFields(now=Date.now()){
+  let mask=0
   for(let i=0;i<s.plots.length;i++){
    const p=s.plots[i],st=R.stage(p,now),hash=p?[st,p.crop,p.wet].join():''
+   if(!p)mask|=1<<i
    if(plots[i]?.userData.hash===hash)continue
    if(plots[i])plots[i].removeFromParent()
-   markers[i].visible=!p
    if(!p){plots[i]=null;continue}
    const obj=plotModel(st,p.crop,!!p.wet)
    setAt(root,obj,...field(i));obj.userData.hash=hash
    if(plots[i])grow(obj,.34)
    plots[i]=obj
   }
+  // Rebuild the batch only on land expansion or switching to a visitor's farm.
+  if(mask===emptyMask)return
+  emptyMask=mask
+  const pose=new T.Matrix4()
+  let n=0
+  for(let i=0;i<s.plots.length;i++)if(mask&(1<<i)){
+   const [x,z]=field(i)
+   for(const sign of [-1,1])for(const side of [-1,1])
+    markers.setMatrixAt(n++,pose.makeTranslation(x+.79*sign,.078,z+.79*side))
+  }
+  markers.count=n;markers.visible=n>0
+  markers.instanceMatrix.needsUpdate=true
+  if(n)markers.computeBoundingSphere()
  }
  function grow(obj,time=.55){tweens.push({obj,start:clock,time})}
  function pos(){return [player.position.x,player.position.z]}
- let recentering=false
+ let recentering=false,postcard=null
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ function showcase(x,z,y,reach,pitch=.46){
+  if(!reduced.matches&&!overview&&!placement)postcard={x,z,y,reach,pitch,until:clock+2.25}
+ }
  function resetCam(instant=false){
-  overview=false;angle=.665;zoom=18.8
+  overview=false;postcard=null;angle=.665;zoom=18.8
   recentering=!instant
   if(instant)yaw=.22
  }
  function pan(delta){
   if(!delta||placement)return
-  recentering=false;overview=false;yaw+=delta
+  recentering=false;postcard=null;overview=false;yaw+=delta
  }
  function drag(dx,dy){
   if(placement)return
   const delta=dragAngles(dx,dy,innerWidth,innerHeight)
-  recentering=false;overview=false;yaw+=delta.yaw
+  recentering=false;postcard=null;overview=false;yaw+=delta.yaw
   angle=orbit=within(orbit+delta.pitch,.18,1.31)
  }
- function wheel(delta){overview=false;zoom=within(zoom+delta,4.4,27)}
+ function wheel(delta){postcard=null;overview=false;zoom=within(zoom+delta,4.4,27)}
  function cameraStep(dt,instant=false){
   const placing=!!placement||overview,aspect=camera.aspect,small=aspect<.86
-  const pitch=placing?(overview&&!placement?.96:1.1):angle,target=placing?Math.max(29.3,36/Math.max(.3,aspect)):zoom*(small?Math.min(1.55,.98/aspect):1)
+  const pitch=placing?(overview&&!placement ? .96 : 1.1):(postcard?.pitch??angle)
+  const portrait=small?Math.min(postcard?2.05:1.55,.98/aspect):1
+  const target=placing?Math.max(29.3,36/Math.max(.3,aspect)):(postcard?.reach??zoom)*portrait
   const k=instant?1:1-Math.exp(-dt*6.8)
   orbit+=(pitch-orbit)*k;distance+=(target-distance)*k
   scene.fog.near=Math.max(22,distance+3)
   scene.fog.far=scene.fog.near+44
   let ahead=0
   if(placing)camPt.set(-.9,0,-1.4)
+  else if(postcard)camPt.set(postcard.x,postcard.y,postcard.z)
   else{
    const focus=Math.min(3.95,distance*.199)
    const x=player.position.x,z=player.position.z
@@ -213,6 +239,7 @@ export function createFarm(s,api){
   return hover
  }
  function stop(){
+  postcard=null
   moves.length=0;current=null;destination=null;pointer.visible=false;pickRing.visible=false
   for(const m of highlights)m.visible=false
  }
@@ -268,6 +295,7 @@ export function createFarm(s,api){
     space=.29
    }
    api.commit(res,[x,1.1,z],true)
+   if(res.ok&&a.verb==='sickle')api.fair?.run?.count('sickle')
   }else if(a.id==='tree'){
    const res=R.chop(s,a.i)
    if(res.ok){wave=clock;land.shrub[a.i].userData.bump=clock;burst(x,1.45,z,[0x79ca51,0xffc146,0x9b643e],17);gesture('tree');api.sound('hoe')}
@@ -288,6 +316,7 @@ export function createFarm(s,api){
   return api.commit(res,null,true)
  }
  function plan(id){
+  if(api.fair?.busy())return
   overview=false
   stop()
   const move=!!s.build[id]
@@ -319,6 +348,9 @@ export function createFarm(s,api){
   }
   ghost?.removeFromParent();placement=null;ghost=null
   for(const o of spots)o.visible=false
+  const placed=s.build[id]
+  api.syncFarm()
+  if(s.build[id]!==placed)return
   updateBuild()
   if(ok){
    const [x,z]=R.lots[i]
@@ -376,7 +408,17 @@ export function createFarm(s,api){
   }
   const now=Date.now()
   if(time-last>.22){updateFields(now);last=time}
-  land.animate(time)
+  const mode=R.daylight(s.sky)
+  farmLight(mode,s.weather)
+  for(const home of Object.values(homes))if(home.userData.lit!==mode){
+   lightWindows(home,mode)
+   home.userData.lit=mode
+  }
+  if(postcard&&(time>postcard.until||input.x||input.z||blocked||current))postcard=null
+  land.animate(time,mode,s.weather)
+  weather(s.weather,time,s.quality)
+  harbor.animate(s,time,now)
+  decorate(s,time,mode)
   const rotor=homes.mill?.getObjectByName('Rotor')
   if(rotor)rotor.rotation.z=time*(s.queue.length?1.9:.72)
   for(const tree of land.shrub){
@@ -417,7 +459,7 @@ export function createFarm(s,api){
     }
    }
    nearby=closest()
-   if(dist(pos(),[...R.portal])<1.05&&!blocked&&time>comingHome&&!current){
+   if(dist(pos(),[...R.portal])<1.05&&!blocked&&time>comingHome&&!current&&!api.photo?.active&&!api.fair?.active){
     comingHome=time+3;stop();api.open('portal')
    }
   }
@@ -433,10 +475,15 @@ export function createFarm(s,api){
  setup();updateFields();updateBuild();cameraStep(.01,true)
  return {step,go,waterAll,hoverAt,pick,enqueue,stop,drag,wheel,plan,endPlan,preview,near:()=>nearby,
   interact:()=>{if(!current&&nearby)enqueue(nearby)},refresh:()=>{updateBuild();updateFields()},back,
+  watchFlight:()=>showcase(...R.airfield,2.78,9.6),
+  showLandmark(i){
+   // The orchard sits behind a building lot. Look down past its roof.
+   showcase(...[[0,0,0,18],[.6,4.78,.94,12],[1.55,13.77,1.28,10],[9.12,-6.12,1.38,9.6,.95],[3.15,-8.15,2,11]][i])
+  },
   rotate:()=>{if(placement){placement.rot=(placement.rot+1)%4;preview()}},
-  get planning(){return placement},get busy(){return !!current},get hover(){return hover},
+  get planning(){return placement},get busy(){return !!current},get hover(){return hover},get showcasing(){return !!postcard},
   get targets(){return targets},get heading(){return yaw},get moving(){return moves.length+Number(!!current)},
-  resetCam,overview(){overview=!overview;recentering=false;if(overview)yaw=0;cameraStep(.01,true)},hideHover(){hover=null;pickRing.visible=false},
+  resetCam,overview(){postcard=null;overview=!overview;recentering=false;if(overview)yaw=0;cameraStep(.01,true)},hideHover(){hover=null;pickRing.visible=false},
   angle:pan,
   setZoom(n){zoom=n},
   focus(i){preview(i)},

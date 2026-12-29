@@ -70,10 +70,32 @@
 #shop .trial button:hover{filter:brightness(1.09)}
 #shop button:focus-visible,#exit:focus-visible{outline:3px solid #fff096;outline-offset:-3px;box-shadow:0 0 0 2px #844321}
 #shop .boutique-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#shop #looks-open{position:fixed;left:18px;top:18px;width:44px;height:44px;border-radius:50%;background:#fff6db;color:#653b26;box-shadow:0 3px 0 #78422b88,0 6px 16px #46231d36;border:2px solid #fffde8}
+#shop #looks-open svg:first-child{width:28px;height:28px}
+#shop #looks-open svg+svg{position:absolute;right:-1px;bottom:0;width:19px;height:19px;fill:#f76768;color:#9a382e}
+#looks{padding:15px 18px;border-radius:25px;color:#633520;width:min(365px,calc(100vw - 20px));max-height:88dvh;box-sizing:border-box;background:#ffefca;border:3px solid #fff7e7;box-shadow:0 5px #ad602c,0 13px 35px #5d2411aa;overflow:auto}
+#looks::backdrop{background:#32150050}
+#looks header,#looks .look-card,#looks .accessories,#looks .wearing{display:flex;align-items:center;gap:9px}
+#looks header{justify-content:space-between;font-size:18px}
+#looks button{font-size:15px;padding:6px 12px;min-height:40px;box-sizing:border-box;display:grid;place-items:center}
+#looks svg{width:29px;height:29px;display:block;flex:none}
+#looks .close-looks{padding:3px}
+#looks .look-card{margin:11px 0}
+#looks .look-card .accessories{flex:1;min-width:0;background:#fffcf2;border:2px solid #f6deb6;border-radius:15px;padding:5px 7px;gap:5px;height:49px;box-sizing:border-box}
+#looks .look-card .accessories[aria-pressed=true]{border-color:#83b273;background:#effaca}
+#looks .accessories em{font-style:normal;font-size:13px;color:#14826c;margin-left:auto}
+#looks .accessories em svg{width:20px;height:20px}
+#looks .blank{justify-content:center;opacity:.54}
+#looks .wearing{justify-content:center;background:#fae0ab;border-radius:15px;padding:7px;font-size:13px;margin-top:10px}
+#looks .write{background:#ffcd68}
+#looks button:hover,#looks button:focus-visible,#shop #looks-open:focus-visible{outline:3px solid #31907c}
+#looks .look-alert{font-size:13px;text-align:center;color:#a73127}
+@media(max-width:420px){#looks{padding:12px}#looks .look-card{gap:6px}#looks .accessories svg{width:24px;height:24px}#looks .accessories em svg{width:16px}#looks .look-card .accessories{padding:4px;gap:3px}#shop #looks-open{top:10px;left:10px;width:38px;height:38px}}
 #exit{position:fixed;left:18px;bottom:18px;display:flex;padding:10px;border-radius:50%}
 #exit svg{width:24px;height:24px}
 @media(max-aspect-ratio:1/1){
   #exit{left:12px;bottom:auto;top:16px}
+  #shop #looks-open{left:69px}
 }
 @media(max-height:520px),(max-width:520px){
   body:has(#shop:not([hidden])) .purse{top:9px;right:9px;font-size:14px;padding:4px 9px 4px 5px;gap:4px}

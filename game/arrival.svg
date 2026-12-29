@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice">
+<style>.narrow{display:none}@media(max-aspect-ratio:3/1){.narrow{display:inline}}</style>
+<defs>
+ <linearGradient id="fields" x2="0" y2="1">
+  <stop stop-color="#a6bf8e"/><stop offset="1" stop-color="#678e76"/>
+ </linearGradient>
+ <linearGradient id="grass" x2="0" y2="1">
+  <stop stop-color="#92af80"/><stop offset="1" stop-color="#527e70"/>
+ </linearGradient>
+ <linearGradient id="roof" x2=".3" y2="1">
+  <stop stop-color="#e59668"/><stop offset="1" stop-color="#ba6851"/>
+ </linearGradient>
+ <g id="oak">
+  <path d="M-6 0-2-53H3L7 0" fill="#895543"/>
+  <path d="M0-31C-20-25-40-34-36-53Q-45-73-22-81C-20-107 19-110 24-81Q45-75 36-52Q37-26 0-31" fill="#64866a"/>
+  <path d="M-34-49Q-46-73-22-81C-18-113 29-104 26-71C15-73 14-62 4-65Q-6-53-16-58Q-27-45-34-49" fill="#91ac6c"/>
+  <g fill="#d8d986"><ellipse cx="-19" cy="-71" rx="4" ry="2" transform="rotate(-27 -19 -71)"/><circle cx="-7" cy="-84" r="3"/><circle cx="21" cy="-53" r="3"/></g>
+ </g>
+ <g id="house">
+  <path fill="#e2ad76" d="M0-5v-48l39-27 51 27v53z"/>
+  <path fill="#fbe4ae" d="M0-6v-47l22-28 24 28v53z"/>
+  <path fill="#b37157" d="M62-52v-36h10v36"/>
+  <path fill="url(#roof)" d="M-7-50q12-8 22-30q2-6 10-6h38q8 0 11 8l24 31-51-1-25-28L-1-46z"/>
+  <path fill="#896456" d="M12-4v-24a9 9 0 0 1 18 0v36"/>
+  <g fill="#ffedac" stroke="#c38959" stroke-width="3"><path d="M56-32h9v14h-9zm16 0h9v14h-9z"/><circle cx="22" cy="-55" r="5"/></g>
+ </g>
+ <path id="sail" fill="#fff2c6" stroke="#b68259" stroke-width="3" stroke-linejoin="round" d="M0-2V-85H22L12-21H0"/>
+ <g id="mill">
+  <path d="M-33 0-22-100H22L33 0" fill="#f9deaa"/>
+  <path d="M15-100H22L33 0H12Z" fill="#d6a777"/>
+  <path d="M-32-93q8-22 32-42q27 23 32 42z" fill="url(#roof)"/>
+  <path d="M-31-29H30M-27-31H26" stroke="#ac765a" stroke-width="4"/>
+  <path d="M-7-33V-48a7 7 0 0 1 14 0v15" fill="#836457"/>
+  <g transform="translate(0 -96) rotate(-28)"><use href="#sail"/><use href="#sail" transform="rotate(90)"/><use href="#sail" transform="rotate(180)"/><use href="#sail" transform="rotate(270)"/><circle r="9" fill="#b87753"/><circle r="4" fill="#f8cd75"/></g>
+ </g>
+ <g id="flower">
+  <path d="M0 1v22" stroke="#3f795f" stroke-width="2"/>
+  <path d="M0 0C-10-3-3-11 0-5C7-12 10 0 5 0C9 7 0 9 0 3C-5 8-10 1 0 0" fill="#ffefd4"/><circle r="2.3" fill="#ffbd59"/>
+ </g>
+ <g id="patch">
+  <use href="#flower"/><use href="#flower" transform="translate(15 5) scale(.74)"/><use href="#flower" transform="translate(-11 13) scale(.56)"/>
+ </g>
+</defs>
+<path d="M0 96 Q140 8 256 124T525 128Q617 86 710 151Q866 137 920 153Q1100 36 1220 103Q1360 8 1440 39V360H0" fill="#d1c7a7" opacity=".5"/>
+<path d="M0 126Q139 82 276 167Q447 65 657 198Q885 178 962 141Q1147 52 1440 138V360H0" fill="#bdc9a2"/>
+<path d="M0 153Q211 130 414 202Q653 274 873 203Q1118 81 1440 189V360H0" fill="#aebe8d"/>
+<g opacity=".91">
+ <use href="#oak" transform="translate(164 168) scale(.74)"/><use href="#mill" transform="translate(258 198) scale(.91)"/>
+ <use href="#house" transform="translate(309 206) scale(.83)"/><use href="#oak" transform="translate(409 220) scale(.82)"/>
+ <use href="#oak" transform="translate(980 218) scale(.85)"/><use href="#house" transform="translate(1033 211) scale(.62)"/>
+ <use href="#house" transform="translate(1185 175) scale(.91)"/><use href="#oak" transform="translate(1289 160) scale(1.14)"/>
+</g>
+<path d="M0 156C265 133 422 228 687 241Q873 246 1097 185Q1261 138 1440 165V360H0" fill="url(#fields)"/>
+<path d="M716 237Q857 250 728 284Q626 311 894 360H577Q501 306 692 273Q821 251 684 238" fill="#edd3a0"/>
+<path d="M0 226C176 159 457 224 636 302Q485 314 585 360H0Z" fill="#7aa07d"/>
+<path d="M1440 214Q1289 184 1177 229Q1020 258 771 288Q752 331 915 360H1440" fill="#86a978"/>
+<use href="#oak" transform="translate(84 265) scale(1.77)"/><use href="#oak" transform="translate(150 263) scale(1.02)"/>
+<use href="#oak" transform="translate(1324 266) scale(1.6)"/><use href="#oak" transform="translate(1392 263) scale(1.19)"/>
+<path d="M0 235Q276 174 539 360H0M1440 249Q1109 196 867 360H1440" fill="url(#grass)"/>
+<use href="#patch" x="75" y="284"/><use href="#patch" x="186" y="319"/><use href="#patch" transform="translate(254 269) scale(.7)"/><use href="#patch" x="375" y="315"/>
+<use href="#patch" x="503" y="331"/><use href="#patch" x="924" y="331"/><use href="#patch" transform="translate(1026 281) scale(.67)"/>
+<use href="#patch" x="1157" y="311"/><use href="#patch" x="1275" y="284"/><use href="#patch" x="1369" y="328"/>
+<g class="narrow">
+ <use href="#mill" transform="translate(515 225) scale(.86)"/>
+ <use href="#oak" transform="translate(465 235) scale(.92)"/>
+ <use href="#oak" transform="translate(980 222) scale(1.16)"/>
+ <use href="#house" transform="translate(881 233) scale(.8)"/>
+ <use href="#patch" x="585" y="262"/><use href="#patch" x="823" y="285"/>
+</g>
+</svg>

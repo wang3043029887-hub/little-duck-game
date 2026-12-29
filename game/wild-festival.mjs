@@ -1,13 +1,15 @@
 // Both activities advance only with simulated time and can be paused safely.
 export const lanes=[-1.46,0,1.46]
-const full=5
-export function petalGame(random=Math.random,slow=false,start=0){
+export function petalGame(random=Math.random,slow=false,start=0,tier=-1){
+  const full=[5,8,12][tier]??5
   let place=1,which=1,elapsed=0,gathered=Math.min(full-1,Math.max(0,start))
   let x=0,landed=false,sparkle=0,changed=false,facing=0
-  const duration=slow?3.55:2.35
+  let duration
   function next(){
     elapsed=0
     landed=false
+    const pace=tier<0?2.35:[2.55,2.19,1.96][tier]-.055*gathered
+    duration=slow?Math.max(2.15,pace*1.51):pace
     // Waiting in a single lane never completes the game. Misses cost nothing.
     const options=[0,1,2].filter(i=>i!==place && i!==which)
     which=options[Math.floor(random()*options.length)]
@@ -39,14 +41,14 @@ export function petalGame(random=Math.random,slow=false,start=0){
   return {aim,tick,get x(){return x},get face(){return facing},get place(){return place},
     get lane(){return which},get t(){return Math.min(1,elapsed/duration)},
     get landed(){return landed},get moving(){return changed},get sparkle(){return sparkle},
-    get count(){return gathered},get done(){return gathered===full}}
+    get count(){return gathered},get full(){return full},get done(){return gathered===full}}
 }
 
 export const notes=['桃红','湖绿','蜜黄']
-export function melodyGame(random=Math.random,slow=false){
-  const interval=slow?1.09:.796
+export function melodyGame(random=Math.random,slow=false,tier=-1){
+  const interval=(slow?1.09:.796)*(1-.067*Math.max(0,tier))
   const songs=[]
-  for(const length of [3,4]){
+  for(const length of [ [3,4],[4,5,6],[5,6,7,8] ][tier]||[3,4]){
     const sequence=[]
     for(let j=0;j<length;j++){
       let value=Math.floor(random()*3)
@@ -83,8 +85,8 @@ export function melodyGame(random=Math.random,slow=false){
     wrong=0
     position++
     if(position<sequence.length)return 'right'
-    if(round===0){
-      round=1
+    if(round<songs.length-1){
+      round++
       listen()
       elapsed=-.98
       return 'again'
@@ -112,6 +114,6 @@ export function melodyGame(random=Math.random,slow=false){
   listen()
   return {tick,tap,listen,assist(){hint=true},
     get lit(){return lit},get light(){return light},get manual(){return manual},get wrong(){return wrong>0},
-    get round(){return round},get done(){return done},get position(){return position},
+    get round(){return round},get rounds(){return songs.length},get done(){return done},get position(){return position},
     get sequence(){return songs[round].slice()},get next(){return hint&&manual?songs[round][position]:-1}}
 }

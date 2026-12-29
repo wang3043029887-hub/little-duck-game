@@ -31,7 +31,35 @@ export function hairBow(model,color=0x22202b){
   return bow
 }
 
-export function fittingRoom(scene,{shop,arch,seat}){
+export function fittingRoom(scene){
+  // These three large images belong to the fitting room alone. The
+  // merchandise stays usable on the plain wall if any one image is missing.
+  const blank=document.createElement('canvas')
+  blank.width=blank.height=2
+  const wallArt=document.createElement('canvas')
+  wallArt.width=wallArt.height=128
+  const paint=wallArt.getContext('2d')
+  const wash=paint.createLinearGradient(0,0,0,128)
+  wash.addColorStop(0,'#925340');wash.addColorStop(.82,'#f2bb8c')
+  wash.addColorStop(.83,'#b36e50');wash.addColorStop(1,'#eec491')
+  paint.fillStyle=wash;paint.fillRect(0,0,128,128)
+  const shop=new T.CanvasTexture(wallArt),arch=new T.CanvasTexture(blank),seat=new T.CanvasTexture(blank)
+  for(const tex of [shop,arch,seat])tex.colorSpace=T.SRGBColorSpace
+  const walls=[shop]
+  const loader=new T.ImageLoader()
+  const pending=new Set()
+  function loadScenery(){
+    for(const [id,targets] of [['fitting',walls],['fitting-arch',[arch]],['fitting-seat',[seat]]]){
+      if(pending.has(id))continue
+      pending.add(id)
+      loader.load('assets/'+id+'.png',image=>{
+        // Three allocates immutable texture storage on the first frame.
+        // Release every crop sharing the small placeholder before resizing.
+        for(const tex of targets)tex.dispose()
+        for(const tex of targets){tex.image=image;tex.needsUpdate=true}
+      },undefined,()=>pending.delete(id))
+    }
+  }
   const room=new T.Group()
   scene.add(room)
   room.visible=false
@@ -50,6 +78,7 @@ export function fittingRoom(scene,{shop,arch,seat}){
   // Use the empty wall and floor of the original room behind the new pieces.
   function crop(left,bottom,width,height){
     const map=shop.clone()
+    walls.push(map)
     map.offset.set(left,bottom)
     map.repeat.set(width,height)
     return map
@@ -74,7 +103,7 @@ export function fittingRoom(scene,{shop,arch,seat}){
   const footShadow=panel(softShadow,2.2)
   const cabinetShadow=panel(softShadow,2.1)
   const wallShadow=panel(softShadow,2.9)
-  return {room,layout(h,aspect,player){
+  return {room,shop,loadScenery,layout(h,aspect,player){
     const width=innerWidth,height=innerHeight
     const box=room.userData.caseLayout
     const {portrait}=box

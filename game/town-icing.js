@@ -1,64 +1,62 @@
 import * as T from 'three'
 import {creams,pipePose,surfaceHeight} from './cake-design.mjs'
 import {clay} from './town-clay.js'
+import {sculpture,colour} from './town-sculpture.js'
 
-const tau=Math.PI*2
+const {cos,sin,sqrt,pow,PI}=Math,tau=PI*2
+const white=colour(0xffffff),point=(...xyz)=>new T.Vector3(...xyz)
 const shapes=new Map(),paints=new Map()
 function glaze(index){
   if(!paints.has(index))paints.set(index,new T.MeshStandardMaterial({color:creams[index].color,roughness:.64,
-    vertexColors:true,side:T.DoubleSide}))
+    vertexColors:true}))
   return paints.get(index)
 }
-// Each closed section is one turn of the nozzle. Wavy radii form actual
-// flutes. Rotating successive sections leaves an unbroken spiral highlight.
-function surface(rows,sides,profile){
-  const xyz=[],paint=[],indices=[]
-  for(let i=0;i<=rows;i++){
-    for(let j=0;j<sides;j++){
-      const [x,y,z,shade]=profile(i/rows,j*tau/sides)
-      xyz.push(x,y,z)
-      paint.push(shade,shade,shade)
-      if(i===rows)continue
-      const a=i*sides+j,b=i*sides+(j+1)%sides
-      indices.push(a,a+sides,b,b,a+sides,b+sides)
-    }
-  }
-  const shape=new T.BufferGeometry()
-  shape.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  shape.setAttribute('color',new T.Float32BufferAttribute(paint,3))
-  shape.setIndex(indices)
-  shape.computeVertexNormals()
-  shape.computeBoundingSphere()
-  return shape
-}
+// Each tip produces one closed mesh. Grayscale vertex shading leaves the
+// same geometry reusable for all cream colours and every wall orientation.
 function star(){
-  return surface(17,42,(t,a)=>{
-    const flute=Math.cos(7*a)
-    const body=Math.pow(1-t,.61)*(.091+.017*Math.sin(t*6))*(1-.24*Math.exp(-t*43))
-    const r=body*(1+.154*flute-.033*Math.cos(14*a))
-    const spin=a+1.28*t
-    return [r*Math.cos(spin)+.033*t**4,.179*t-.005,r*Math.sin(spin)-.017*t**3,.86+.11*flute+.07*t]
+  const s=sculpture()
+  s.loft(18,42,(t,u,v,a,add)=>{
+    const flute=cos(7*a),foot=pow(T.MathUtils.smoothstep(t,0,.125),.245)
+    const body=pow(1-t,.61)*(.091+.017*sin(t*6))*foot
+    const r=body*(1+.154*flute-.033*cos(14*a)),spin=1.28*t-a
+    add(point(r*cos(spin)+.033*t**4,.179*t-.005,r*sin(spin)-.017*t**3),white,.86+.11*flute+.07*t)
   })
+  return s.geometry()
 }
 function shell(){
-  return surface(18,36,(t,a)=>{
-    const wave=Math.cos(9*a)
-    const r=.104*Math.pow(Math.sin(Math.PI*t),.52)*(1.12-.94*t)*(1+.126*wave)
-    return [r*Math.cos(a),r*(.7+.94*Math.sin(a))+.003,-.101+.219*t,.88+.11*wave+.045*t]
+  const s=sculpture()
+  s.loft(15,45,(t,u,v,a,add)=>{
+    const wave=cos(9*a),width=pow(sin(PI*t),.49)*(1.115-.948*t)
+    const r=.104*width*(1+.117*wave)
+    add(point(r*u,r*(.72+.933*v)+.003,-.101+.219*t+.008*width*v),white,.873+.108*wave+.05*t)
   })
+  return s.geometry()
 }
-// A spiral ribbon: a plump foot, a folded rim and a tucked centre.
 function rose(){
-  return surface(70,12,(t,a)=>{
-    const spin=t*tau*2.48
-    const rim=Math.sin(a)
-    const ease=Math.min(1,Math.sin(Math.PI*t)**.5*3.2)
-    const u=(.095-.091*t)+.005*Math.cos(spin*5)*ease
-    const radius=u+(.032*Math.cos(a)+.012*rim)*ease
-    const lip=.047+.007*Math.sin(spin*5+.75)
-    const y=.038+(.011+.057*t)*ease+rim*lip*ease-.051*(1-ease)*(1-t)
-    return [radius*Math.cos(spin),y,radius*Math.sin(spin),.84+.135*rim+.06*Math.cos(a)]
+  const s=sculpture()
+  // Overlapping petals with a taller, tightly gathered heart. The outer
+  // petals turn down at the corners and curl back along the illuminated rim.
+  function petals(n,phase,radius,width,height,thickness,rows){
+    for(let i=0;i<n;i++){
+      const angle=phase+i*tau/n
+      s.loft(rows,10,(t,u,v,a,add)=>{
+        const w=pow(4*t*(1-t),.428),spin=angle+.43*t
+        const cross=u*w*width
+        const r=radius*(.61+.47*t)+w*(.15*u*width-.49*w*u*u*width-thickness*v)
+        const y=.001+t*height+w*(.011*v+.007*u-.017*w*u*u)
+        const p=point(sin(spin)*r+cos(spin)*cross,y,cos(spin)*r-sin(spin)*cross)
+        add(p,white,.71+.29*t-.094*v+.053*u)
+      })
+    }
+  }
+  petals(5,.17,.104,.076,.081,.02,8)
+  petals(4,.91,.059,.055,.103,.018,7)
+  petals(3,.038,.024,.037,.114,.016,7)
+  s.loft(5,8,(t,u,v,a,add)=>{
+    const r=.018*sqrt(4*t*(1-t))
+    add(point(v*r,.109*t,r*u),white,.62+.134*t)
   })
+  return s.geometry()
 }
 // +Y is the local nozzle normal. Tilt it away from the wall first, and
 // orient each shell along the actual stroke within that tangent plane.

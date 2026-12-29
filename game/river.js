@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {makeFishing} from './wild-fishing.js?v=1'
 import {poolRadius} from './wild-trails.mjs?v=1'
+import {bankStones,bridgeHalf,duckBoat} from './wild-boating.js'
 
 export const center = x=>-12+.65*Math.sin(x*.39)
 export function createRiver(scene,player,onCatch,onCruise){
@@ -121,18 +122,7 @@ export function createRiver(scene,player,onCatch,onCruise){
   }))
   water.frustumCulled=false
   scene.add(water)
-  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,20,14)
-  const materials=new Map()
-  function part(parent,shape,color,x,y,z,w,h,d){
-    if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color}))
-    const mesh=new T.Mesh(shape,materials.get(color))
-    mesh.position.set(x,y,z)
-    mesh.scale.set(w,h,d)
-    mesh.castShadow=true
-    mesh.receiveShadow=true
-    parent.add(mesh)
-    return mesh
-  }
+  // Keep each moving half in its own draw call.
   const bridgeX=.9,bridgeZ=center(bridgeX)
   function height(z){return .29*Math.max(0,1-((z-bridgeZ)/2.95)**2)}
   // Opposing leaves pivot at the banks. Opening depends on distance, so reversing is safe.
@@ -141,22 +131,11 @@ export function createRiver(scene,player,onCatch,onCruise){
     const leaf=new T.Group()
     leaf.position.set(bridgeX,0,bridgeZ+bank*2.95)
     group.add(leaf)
-    for(let i=0;i<10;i++){
-      const z=-bank*(i+.5)*.295
-      part(leaf,cube,i%2?0xb77342:0xd4945f,0,height(leaf.position.z+z)-.05,z,2.04,.13,.289)
-    }
-    for(const side of [-1,1]){
-      for(const distance of [.22,1.52,2.82]){
-        part(leaf,cube,0x824023,side,.31,-bank*distance,.14,.78,.14)
-        part(leaf,ball,0xf0b360,side,.72,-bank*distance,.11,.09,.11)
-      }
-      part(leaf,cube,0xaa5331,side,.58,-bank*1.5,.11,.12,2.78)
-    }
+    const bridge=bridgeHalf(leaf,bank,z=>height(leaf.position.z+z))
     // Bounds in hinge coordinates stay valid at every angle of the drawbridge.
     const bounds=new T.Box3().setFromObject(leaf)
     bounds.translate(leaf.position.clone().negate()).expandByScalar(.44)
-    leaves.push({leaf,bank,bounds,paint:[...materials.values()],opacity:1})
-    materials.clear() // Each half fades independently of the other half and the boat.
+    leaves.push({leaf,bank,bounds,paint:bridge.material,opacity:1})
   }
 
   const sight=new T.Ray(),hit=new T.Vector3(),inverse=new T.Matrix4()
@@ -177,11 +156,9 @@ export function createRiver(scene,player,onCatch,onCruise){
       if(opacity===side.opacity)continue
       side.opacity=opacity
       leaf.visible=opacity>0
-      for(const mat of side.paint){
-        mat.transparent=opacity<1
-        mat.opacity=opacity
-        mat.depthWrite=opacity===1
-      }
+      side.paint.transparent=opacity<1
+      side.paint.opacity=opacity
+      side.paint.depthWrite=opacity===1
     }
   }
   function bridgeHeight(x,z){
@@ -189,28 +166,10 @@ export function createRiver(scene,player,onCatch,onCruise){
     const plank=(Math.floor(Math.abs(z-bridgeZ)/.295)+.5)*.295
     return height(bridgeZ+plank)+.015
   }
-  for(let i=0;i<88;i++){
-    const x=Math.sin(i*13.57)*17
-    if(Math.abs(x-bridgeX)<1.3||Math.abs(x+2)<1)continue
-    const z=center(x)+(i%2?1:-1)*(2.28+.13*Math.sin(i))
-    part(group,ball,i%3?0xaaa995:0xd8c5a7,x,.01,z,.14+.12*Math.cos(i),.11,.17)
-  }
+  bankStones(group,center)
   const boat=new T.Group()
   group.add(boat)
-  const yellow=0xffc528
-  part(boat,ball,yellow,0,.13,0,1,.28,.59)
-  part(boat,ball,0xffedbd,0,.305,0,.78,.13,.513)
-  part(boat,ball,0xce7842,0,.345,0,.664,.102,.425)
-  part(boat,ball,0xffcd41,-.83,.33,0,.2,.15,.195).rotation.z=-.64
-  // Keep the bow below the passenger's face, even at water level.
-  part(boat,ball,yellow,.82,.465,0,.32,.305,.32)
-  part(boat,ball,0xff761c,1.09,.42,0,.21,.082,.19)
-  for(const sign of [-1,1]){
-    part(boat,ball,0x271b20,.96,.54,sign*.265,.044,.057,.042)
-    part(boat,ball,0xfffbcd,.987,.559,sign*.293,.013,.014,.013)
-    part(boat,ball,0xff9370,.907,.455,sign*.303,.061,.03,.019)
-    part(boat,ball,0xffe661,-.08,.25,sign*.49,.5,.17,.13)
-  }
+  duckBoat(boat,water.material.uniforms.time)
   const p=player.position
   let boating=false,previous=3,launchX=null
   function dock(){
@@ -223,9 +182,9 @@ export function createRiver(scene,player,onCatch,onCruise){
     previous=3
   }
   dock()
-  function startAfloat(){
+  function startAfloat(x=5.5){
     dock()
-    p.set(5.5,.39,center(5.5))
+    p.set(x,.39,center(x))
     launchX=p.x
     player.rotation.y=0
     boating=true
@@ -276,7 +235,7 @@ export function createRiver(scene,player,onCatch,onCruise){
     if(boating&&!hint.hidden)showDirection(input)
     if(!hint.hidden)renderHint(boating?(Math.abs(p.x-bridgeX)<2.55?'bridge':'row'):canBoard()?'board':'bank')
   }
-  return {update,interact,paddleInput,canFish,poseMode:angling.poseMode,dock,startAfloat,clearView,bridgeHeight,
+  return {update,interact,paddleInput,dropPaddle,canFish,poseMode:angling.poseMode,dock,startAfloat,clearView,bridgeHeight,
     releaseLine:angling.release,cancelFishing:angling.reset,
     get boating(){return boating},get fishing(){return angling.active},
     get bite(){return angling.bite},get motion(){return angling.motion}}
